@@ -1,0 +1,39 @@
+import { create } from 'zustand'
+import type { Document } from './document'
+import { sampleDocument } from './sample'
+import { record, redo as redoIn, replace, startHistory, undo as undoIn, type History } from './history'
+import { loadSaved, startAutosave } from './autosave'
+
+/**
+ * The one place the document lives, with its undo history. The canvas reads it; every change goes
+ * through `dispatch` (an edit, which can be undone) or `dispatchUnrecorded` (opening or closing a note).
+ * Opens with the document saved in this browser, or the sample if there isn't one.
+ */
+export const useDocument = create<History>(() => startHistory(loadSaved() ?? sampleDocument()))
+
+type Action<Args extends unknown[]> = (doc: Document, ...args: Args) => Document
+
+/** Applies an action from actions.ts as an edit, e.g. `dispatch(setLabel, id, 'Revenue')`. Undoable. */
+export function dispatch<Args extends unknown[]>(action: Action<Args>, ...args: Args): void {
+  useDocument.setState((state) => record(state, action(state.doc, ...args)))
+}
+
+/** Applies an action that isn't an edit, so it isn't undone: opening or closing a note. Still saved. */
+export function dispatchUnrecorded<Args extends unknown[]>(action: Action<Args>, ...args: Args): void {
+  useDocument.setState((state) => replace(state, action(state.doc, ...args)))
+}
+
+export const undo = () => useDocument.setState((state) => undoIn(state))
+export const redo = () => useDocument.setState((state) => redoIn(state))
+
+/** The current document, for event handlers that need it once rather than subscribing to it. */
+export const getDocument = () => useDocument.getState().doc
+
+// Keep the document in this browser as it changes.
+const stopAutosave = startAutosave(getDocument, (onChange) =>
+  useDocument.subscribe((state, previous) => {
+    if (state.doc !== previous.doc) onChange()
+  }),
+)
+// When this module is hot-reloaded in development, stop the old copy's autosave.
+import.meta.hot?.dispose(stopAutosave)

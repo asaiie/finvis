@@ -3,6 +3,10 @@
   --fg: #111111;
   --muted: #8a8a8a;
   --border: #e5e5e5;
+  --highlight: #a9d6f5; /* pastel sky blue: selection */
+  --highlight-soft: #e3f2fc;
+  --yes: #bfe8c6; /* pastel green */
+  --no: #f6c4c4; /* pastel red */
 
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--fg);
@@ -21,9 +25,16 @@ body,
   height: 100%;
 }
 
-.canvas {
+.app {
+  display: flex;
   width: 100vw;
   height: 100vh;
+}
+
+.canvas {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
 }
 
 .react-flow__controls {
@@ -41,4 +52,894 @@ body,
 
 .react-flow__controls-button:hover {
   background: #f5f5f5;
+}
+
+/* Undo/redo with nothing to undo or redo */
+.react-flow__controls-button:disabled,
+.react-flow__controls-button:disabled:hover {
+  color: #c8c8c8;
+  background: var(--bg);
+  cursor: default;
+}
+/* ---------- Model node ---------- */
+
+.model-node {
+  position: relative; /* for the ripple ring */
+  min-width: 160px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border: 1px solid var(--fg);
+  border-radius: 10px;
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.model-node.is-selected {
+  border-color: #5aaee6;
+  box-shadow: 0 0 0 3px var(--highlight);
+}
+
+.model-node__label {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--fg);
+}
+
+.model-node__value {
+  margin-top: 2px;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+/* Why an edit couldn't be saved, under the field */
+.editable-text__error {
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  color: #b4473a;
+}
+
+.model-node__label.is-empty,
+.model-node__value.is-empty {
+  color: var(--muted);
+}
+
+/* No kind chosen yet: a dashed border until one is picked above the node */
+.model-node--unset {
+  border-style: dashed;
+}
+
+.model-node__value--unset {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Calculated from a formula: a small "=" before the result */
+.formula-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #f0f0f0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+
+/* A formula that can't be calculated: what's wrong, in pastel red (hover for more) */
+.model-node__error {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--no);
+  color: #7a3a30;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+/* Text: a short paragraph, wrapping, so the node grows taller rather than very wide */
+.model-node--text {
+  max-width: 260px;
+}
+
+.model-node__value--text {
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+textarea.editable-text__input {
+  resize: none;
+  field-sizing: content; /* grow with the text instead of a fixed number of rows */
+}
+
+/* Yes / No */
+.model-toggle {
+  display: inline-flex;
+  margin-top: 6px;
+  border: 1px solid var(--fg);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.model-toggle__option {
+  min-width: 44px;
+  padding: 3px 10px;
+  border: none;
+  background: var(--bg);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.model-toggle__option + .model-toggle__option {
+  border-left: 1px solid var(--fg);
+}
+
+.model-toggle__option:hover {
+  background: #f5f5f5;
+}
+
+.model-toggle__option.is-on {
+  color: var(--fg);
+}
+
+.model-toggle__option.is-yes.is-on {
+  background: var(--yes);
+}
+
+.model-toggle__option.is-no.is-on {
+  background: var(--no);
+}
+
+/* Kind picker, floating above a node */
+.kind-picker {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.kind-picker__option {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kind-picker__option:hover {
+  background: #f2f2f2;
+}
+
+/* The input sits exactly where the text was, so editing doesn't shift the node. */
+.editable-text__input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  font-family: inherit;
+  background: var(--highlight-soft);
+  border-radius: 3px;
+}
+
+/* Connection handles: invisible. A ring of strips along the border starts a
+   connection; the target handle covers the whole node plus a margin around it,
+   but only while a connection is being dragged, so a drop anywhere on or near
+   the node connects. */
+.model-node .model-handle {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  transform: none;
+  opacity: 0;
+  cursor: crosshair;
+}
+
+.model-node .model-handle--top { top: -5px; left: 0; right: 0; height: 10px; }
+.model-node .model-handle--bottom { top: auto; bottom: -5px; left: 0; right: 0; height: 10px; }
+.model-node .model-handle--left { left: -5px; top: 0; bottom: 0; width: 10px; }
+.model-node .model-handle--right { left: auto; right: -5px; top: 0; bottom: 0; width: 10px; }
+
+.model-node .model-handle--target {
+  inset: -20px; /* snap zone: 20px past the node's border */
+  pointer-events: none;
+}
+
+.model-node.is-drop-candidate .model-handle--target {
+  pointer-events: all;
+  z-index: 10;
+}
+
+/* Hovering the ring hints that dragging from here connects. */
+.model-node:has(.model-handle:hover):not(.is-drop-candidate) {
+  border-color: #5aaee6;
+}
+
+.model-node.is-drop-hover {
+  border-color: #5aaee6;
+  box-shadow: 0 0 0 3px var(--highlight);
+}
+
+.preview-edge path {
+  stroke: #9a9a9a;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}
+
+.preview-edge.is-snapped path {
+  stroke: #5aaee6;
+  stroke-dasharray: none;
+}
+
+.preview-edge polygon {
+  fill: #5aaee6;
+}
+
+/* Edges: thin grey, sky blue when selected (line and arrowhead together) */
+.react-flow__edge-path {
+  stroke: #9a9a9a;
+  stroke-width: 1.25;
+}
+
+.edge-arrowhead {
+  fill: #9a9a9a;
+}
+
+/* Hand-drawn (informational) arrows: lighter than formula arrows */
+.react-flow__edge-path.informational-edge {
+  stroke: #c8c8c8;
+  stroke-width: 1;
+}
+
+.edge-arrowhead.informational-edge {
+  fill: #c8c8c8;
+}
+
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: #5aaee6;
+}
+
+.react-flow__edge.selected .edge-arrowhead {
+  fill: #5aaee6;
+}
+
+/* ---------- Notes: a numbered minimized note, and its expanded note placed anywhere ---------- */
+
+/* Note colours. Each sets the fill of the minimized note (dot), the expanded note (bg, border),
+   and its muted text (placeholders) and ink (the collapse button). */
+.note-color--yellow { --note-dot: #fff3b0; --note-bg: #fff7cc; --note-border: #e6d27a; --note-muted: #8a7a3a; --note-ink: #6b5a12; }
+.note-color--blue   { --note-dot: #cfe6fb; --note-bg: #e1f0fd; --note-border: #a9cdee; --note-muted: #557591; --note-ink: #345a7a; }
+.note-color--green  { --note-dot: #cdeec9; --note-bg: #e0f5dc; --note-border: #a9d6a2; --note-muted: #5a7f55; --note-ink: #3d6238; }
+.note-color--red    { --note-dot: #f9c6c0; --note-bg: #fcdcd7; --note-border: #e8a79e; --note-muted: #9a554c; --note-ink: #7a3a30; }
+.note-color--pink   { --note-dot: #fbd3ec; --note-bg: #fde4f3; --note-border: #eeb0d6; --note-muted: #9a5a84; --note-ink: #7a3a65; }
+
+/* Colour picker, floating above a selected note */
+.color-picker {
+  display: flex;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.color-picker__swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 50%;
+  background: var(--note-dot);
+  cursor: pointer;
+}
+
+.color-picker__swatch:hover {
+  transform: scale(1.12);
+}
+
+.color-picker__swatch.is-on {
+  border-color: var(--fg);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--fg);
+}
+
+
+.minimized-note {
+  position: relative;
+  width: 24px;
+  height: 24px;
+}
+
+.minimized-note__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--fg);
+  border-radius: 50%;
+  background: var(--note-dot);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.minimized-note.is-selected .minimized-note__button {
+  box-shadow: 0 0 0 3px var(--highlight);
+}
+
+/* Hover preview of a collapsed note's first line */
+.minimized-note__preview {
+  position: absolute;
+  left: 32px;
+  top: 0;
+  max-width: 220px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.minimized-note:hover .minimized-note__preview {
+  opacity: 1;
+}
+
+/* Lift the hovered minimized note (and its preview) above other minimized notes and expanded notes.
+   React Flow sets z-index inline on each node, hence !important. */
+.react-flow__node-minimizedNote:hover {
+  z-index: 3000 !important;
+}
+
+/* Expanded note */
+.expanded-note {
+  width: 240px;
+  box-sizing: border-box;
+  padding: 10px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--note-bg);
+  border: 1px solid var(--note-border);
+  border-radius: 6px;
+}
+
+.expanded-note.is-selected {
+  border-color: #5aaee6;
+  box-shadow: 0 0 0 3px var(--highlight);
+}
+
+.expanded-note__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.expanded-note__title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.expanded-note__title.is-empty {
+  color: var(--note-muted);
+  font-weight: 500;
+}
+
+.expanded-note__collapse {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--note-ink);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.expanded-note__collapse:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.expanded-note__text {
+  font-size: 13px;
+  line-height: 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.expanded-note__text.is-empty {
+  color: var(--note-muted);
+}
+
+/* Editing inside a note: a light wash over the note's colour instead of the usual highlight. */
+.expanded-note .editable-text__input {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.expanded-note__text.editable-text__input {
+  min-height: 76px;
+  color: var(--fg);
+}
+
+/* Invisible anchor points for the dotted line between a minimized and expanded note */
+.anchor-handle.react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+}
+
+/* Dotted line between a minimized and expanded note */
+.react-flow__edge-path.dotted-edge {
+  stroke: #9a9a9a;
+  stroke-width: 1.25;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+
+/* The node or edge a dragged minimized note will stick to */
+.react-flow__node.is-attach-target .model-node {
+  border-color: #5aaee6;
+  box-shadow: 0 0 0 3px var(--highlight);
+}
+
+.react-flow__edge.is-attach-target .react-flow__edge-path {
+  stroke: #5aaee6;
+  stroke-width: 2.5;
+}
+
+.react-flow__edge.is-attach-target .edge-arrowhead {
+  fill: #5aaee6;
+}
+
+/* ---------- Links in text: [[...]] shown as pills ---------- */
+
+.link-pill {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 5px;
+  border: 1px solid var(--fg);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.92em;
+  line-height: 1.35;
+  vertical-align: baseline;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.link-pill:hover {
+  border-color: #5aaee6;
+  background: var(--highlight-soft);
+}
+
+.link-pill--note {
+  border-color: var(--note-border);
+  background: var(--note-bg);
+}
+
+.link-pill.is-broken {
+  border-style: dashed;
+  border-color: var(--muted);
+  background: none;
+  color: var(--muted);
+  text-decoration: line-through;
+  cursor: default;
+}
+
+/* External links: underlined text with ↗, opening in a new tab */
+.external-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.external-link:hover {
+  color: #2f87c4;
+  text-decoration-color: currentColor;
+}
+
+.external-link__arrow {
+  margin-left: 1px;
+  font-size: 0.8em;
+}
+
+/* The [[ menu, under the text being edited */
+.link-field {
+  position: relative;
+}
+
+.link-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  min-width: 200px;
+  max-width: 280px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--fg);
+}
+
+.link-menu__item {
+  display: flex;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.link-menu__item.is-active {
+  background: var(--highlight-soft);
+}
+
+.link-menu__kind {
+  flex-shrink: 0;
+  width: 30px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.link-menu__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-menu__empty {
+  padding: 5px 8px;
+  color: var(--muted);
+}
+
+/* A link's target, just jumped to: two sky-blue pulses */
+@keyframes link-flash {
+  0%, 50%, 100% { box-shadow: 0 0 0 0 rgba(90, 174, 230, 0); }
+  25%, 75% { box-shadow: 0 0 0 7px rgba(90, 174, 230, 0.55); }
+}
+
+.react-flow__node.is-flashing .model-node,
+.react-flow__node.is-flashing .expanded-note,
+.react-flow__node.is-flashing .minimized-note__button {
+  animation: link-flash 1.4s ease-in-out;
+}
+
+/* ---------- Ripple: an edit's effect spreading through the model ----------
+   Each changed node and arrow waits for its step (--ripple-step ticks), then animates: arrows
+   carry a glow from their start to their end, nodes pulse, and a chip shows how much the value moved. */
+
+:root {
+  --ripple-tick: 180ms; /* RIPPLE_TICK in canvas/rippleStore.ts */
+}
+
+.ripple-ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  --ripple-color: 169, 214, 245; /* sky blue */
+  animation: ripple-pulse 900ms ease-out calc(var(--ripple-step) * var(--ripple-tick)) both;
+}
+
+.ripple-ring.is-error {
+  --ripple-color: 240, 160, 160; /* pastel red */
+}
+
+@keyframes ripple-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--ripple-color), 0);
+    background: rgba(var(--ripple-color), 0);
+  }
+  25% {
+    box-shadow: 0 0 0 5px rgba(var(--ripple-color), 0.9);
+    background: rgba(var(--ripple-color), 0.25);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(var(--ripple-color), 0);
+    background: rgba(var(--ripple-color), 0);
+  }
+}
+
+/* Above everything on the canvas, notes included (the notes' layer is z-index 1000-1001) */
+.change-chip-anchor {
+  position: absolute;
+  z-index: 10000;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Its right edge just past the node's top-right corner */
+.change-chip {
+  position: absolute;
+  top: -11px;
+  right: -10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: change-chip 1900ms ease calc(var(--ripple-step) * var(--ripple-tick)) both;
+}
+
+.change-chip.is-up {
+  background: var(--yes);
+  color: #2f5f37;
+}
+
+.change-chip.is-down {
+  background: var(--no);
+  color: #7a3a30;
+}
+
+@keyframes change-chip {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  12%,
+  75% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* A short bright dash running along the arrow, start to end, in one tick and a bit */
+.ripple-trail {
+  fill: none;
+  stroke: #5aaee6;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.3 1.3;
+  pointer-events: none;
+  animation: ripple-trail calc(var(--ripple-tick) * 1.4) ease-in calc(var(--ripple-step) * var(--ripple-tick)) both;
+}
+
+@keyframes ripple-trail {
+  0% {
+    stroke-dashoffset: 0.3;
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -1;
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: no moving glow or growing ring; nodes just fade a highlight in and out */
+@media (prefers-reduced-motion: reduce) {
+  .ripple-trail {
+    display: none;
+  }
+
+  .ripple-ring {
+    animation-name: ripple-fade;
+  }
+
+  .change-chip {
+    animation-name: chip-fade;
+  }
+
+  @keyframes chip-fade {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    12%,
+    75% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes ripple-fade {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    20%,
+    70% {
+      opacity: 1;
+      box-shadow: 0 0 0 3px rgba(var(--ripple-color, 169, 214, 245), 0.9);
+    }
+  }
+}
+
+/* ---------- Free text on the canvas (titles, labels) ---------- */
+
+.text-node {
+  min-width: 160px;
+  max-width: 480px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.text-node.is-selected {
+  border-color: #5aaee6;
+  box-shadow: 0 0 0 3px var(--highlight);
+}
+
+.text-node__text {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text-node__text.is-empty {
+  color: var(--muted);
+}
+
+/* ---------- Sidebar (left): things to add, by click or drag ---------- */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+  width: 180px;
+  padding: 12px 10px;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+  transition: width 160ms ease;
+}
+
+.sidebar.is-collapsed {
+  width: 52px;
+  padding: 12px 6px;
+}
+
+.sidebar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  margin-bottom: 6px;
+  padding-left: 8px;
+}
+
+.sidebar.is-collapsed .sidebar__header {
+  justify-content: center;
+  padding-left: 0;
+}
+
+.sidebar__title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sidebar__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.sidebar__toggle:hover {
+  background: #f2f2f2;
+}
+
+.sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: grab;
+}
+
+.sidebar__item:hover {
+  background: var(--highlight-soft);
+}
+
+.sidebar__item:active {
+  cursor: grabbing;
+}
+
+.sidebar.is-collapsed .sidebar__item {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar__icon {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+}
+
+.sidebar.is-collapsed .sidebar__title,
+.sidebar.is-collapsed .sidebar__label {
+  display: none;
 }

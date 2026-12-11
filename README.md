@@ -6,7 +6,7 @@ financial visualizations
 
 ### Requirements
 
-- [Node.js](https://nodejs.org) 20.19+ or 22.12+ (`node -v` to check)
+- [Node.js](https://nodejs.org) 22.12+ (`node -v` to check)
 - npm, which comes with Node
 
 ### Setup
@@ -26,3 +26,9 @@ npm run dev
 ```
 
 Then open **http://localhost:5173/** in your browser.
+
+### Running the tests
+
+```sh
+npm test
+```
