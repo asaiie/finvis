@@ -8,7 +8,8 @@ const SCALES = [
 ]
 
 const plainFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 })
-const centsFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+// Dollars show to the cent: a calculated amount like 115.0895 shows as $115.09 (editing shows it in full).
+const centsFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 
 /**
@@ -72,10 +73,16 @@ function abbreviate(value: number): string | undefined {
   return undefined
 }
 
-/** A stored fraction as a percentage, e.g. 0.125 → "12.5%". */
-function percentString(value: number): string {
+const percentShown = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
+/**
+ * A stored fraction as a percentage, e.g. 0.125 → "12.5%". Shown to 2 decimals (a calculated margin
+ * like 0.19495122 shows as 19.5%); in full when `exact`, for editing, so saving it unchanged keeps it.
+ */
+function percentString(value: number, exact = false): string {
   // Multiplying by 100 leaves floating-point error (0.07 × 100 = 7.000000000000001); round it off.
-  return `${plainFormat.format(Math.round(value * 100 * 1e6) / 1e6)}%`
+  const percent = Math.round(value * 100 * 1e6) / 1e6
+  return `${(exact ? plainFormat : percentShown).format(percent)}%`
 }
 
 /** How a number node shows its value: "$3.2B", "$3,200,000,001", "$12.50", "$1,234", "12.5%", or plain "3,200,000". */
@@ -91,10 +98,31 @@ export function formatNumber(value: number, unit: NumberUnit | undefined): strin
   return `${sign}$${full}`
 }
 
+const twoDecimals = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
+/**
+ * How a calculated value shows: rounded for reading, since nobody typed it. A million or more is
+ * abbreviated to 2 decimals ("$46.37B", "402.91M"); below that, dollars show to the cent and plain
+ * numbers to 2 decimals; percentages to 2 decimals. (The exact value is in the node's tooltip.)
+ */
+export function formatCalculated(value: number, unit: NumberUnit | undefined): string {
+  if (unit === 'percent') return percentString(value)
+  const sign = value < 0 ? '-' : ''
+  const dollar = unit === 'dollar' ? '$' : ''
+  const magnitude = Math.abs(value)
+  // The largest scale it's at least 1 of, after rounding (so 999,999,999.6 is $1B, not $1,000M).
+  for (const { suffix, factor } of SCALES) {
+    if (factor < 1e6) break
+    const short = Math.round((magnitude / factor) * 100) / 100
+    if (short >= 1) return `${sign}${dollar}${twoDecimals.format(short)}${suffix}`
+  }
+  return unit === 'dollar' ? formatNumber(value, unit) : twoDecimals.format(value)
+}
+
 /** What the input starts with when editing: the full amount with commas, and its "$" or "%" so saving it unchanged keeps the unit. */
 export function editableNumber(value: number | null, unit: NumberUnit | undefined): string {
   if (value === null) return ''
-  if (unit === 'percent') return percentString(value)
+  if (unit === 'percent') return percentString(value, true)
   const sign = value < 0 ? '-' : ''
   return unit === 'dollar' ? `${sign}$${plainFormat.format(Math.abs(value))}` : plainFormat.format(value)
 }

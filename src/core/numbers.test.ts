@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editableNumber, formatChange, formatNumber, parseNumber } from './numbers'
+import { editableNumber, formatCalculated, formatChange, formatNumber, parseNumber } from './numbers'
 
 /** What a number node shows after the user types `text`. */
 function shows(text: string): string | undefined {
@@ -51,6 +51,33 @@ describe('dollars', () => {
     expect(editableNumber(3.2e9, 'dollar')).toBe('$3,200,000,000')
     expect(editableNumber(-5000, 'dollar')).toBe('-$5,000')
     expect(editableNumber(null, 'dollar')).toBe('')
+  })
+})
+
+describe('calculated values', () => {
+  it('show dollars to the cent and percentages to 2 decimals, but edit in full', () => {
+    expect(formatNumber(115.0895, 'dollar')).toBe('$115.09')
+    expect(formatNumber(0.19495122, 'percent')).toBe('19.5%')
+    expect(formatNumber(0.072, 'percent')).toBe('7.2%')
+    expect(editableNumber(0.19495122, 'percent')).toBe('19.495122%')
+    expect(editableNumber(115.0895, 'dollar')).toBe('$115.0895')
+  })
+})
+
+describe('formatCalculated', () => {
+  it.each([
+    [46370250087, 'dollar', '$46.37B'],
+    [926593522.363, 'dollar', '$926.59M'],
+    [-1.5e9, 'dollar', '-$1.5B'],
+    [999999999.6, 'dollar', '$1B'],
+    [402906000, undefined, '402.91M'],
+    [12345.678, 'dollar', '$12,345.68'],
+    [115.0895, 'dollar', '$115.09'],
+    [500, 'dollar', '$500'],
+    [3.14159, undefined, '3.14'],
+    [0.194951219512, 'percent', '19.5%'],
+  ] as const)('%s %s → %s', (value, unit, expected) => {
+    expect(formatCalculated(value, unit)).toBe(expected)
   })
 })
 
