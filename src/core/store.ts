@@ -37,3 +37,15 @@ const stopAutosave = startAutosave(getDocument, (onChange) =>
 )
 // When this module is hot-reloaded in development, stop the old copy's autosave.
 import.meta.hot?.dispose(stopAutosave)
+
+// Opening the app with ?sample in the address (e.g. localhost:5173/?sample) loads the sample over the
+// document, as an edit: ⌘Z goes back to what was there. Then ?sample comes off the address, so
+// refreshing doesn't load it again. (After the autosave starts, so the sample is saved like any edit.)
+if (typeof location !== 'undefined') {
+  const url = new URL(location.href)
+  if (url.searchParams.has('sample')) {
+    useDocument.setState((state) => record(state, instacartDocument()))
+    url.searchParams.delete('sample')
+    history.replaceState(history.state, '', url)
+  }
+}

@@ -6,8 +6,10 @@ import {
   attachNote,
   canConnect,
   chooseKind,
+  clearAll,
   connect,
   deleteItems,
+  isEmpty,
   moveItems,
   setLabel,
   setFormula,
@@ -213,5 +215,14 @@ describe('sampleDocument', () => {
     }
     for (const id of Object.keys(doc.model.nodes)) expect(doc.layout[id]).toBeDefined()
     expect(Object.values(doc.notes).map((n) => n.number)).toEqual([1, 2])
+  })
+})
+
+describe('clearAll', () => {
+  it('empties the canvas, and returns the same document when it is already empty', () => {
+    const cleared = clearAll(sampleDocument())
+    expect(isEmpty(cleared)).toBe(true)
+    expect(isEmpty(sampleDocument())).toBe(false)
+    expect(clearAll(cleared)).toBe(cleared)
   })
 })

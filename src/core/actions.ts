@@ -14,6 +14,7 @@ import type {
   NodeKind,
   NodeValue,
 } from './document'
+import { emptyDocument } from './document'
 import { createsCycle, formulaCreatesCycle, modelEdges } from './graph'
 
 // ---------- helpers ----------
@@ -234,4 +235,14 @@ export function deleteItems(doc: Document, deletion: Deletion, notePositions: Re
   }
 
   return { model: { nodes, edges }, layout, notes: renumberNotes(notes), texts }
+}
+
+/** Whether the canvas has nothing on it: no nodes, arrows, notes or text. */
+export function isEmpty(doc: Document): boolean {
+  return [doc.model.nodes, doc.model.edges, doc.notes, doc.texts].every((items) => Object.keys(items).length === 0)
+}
+
+/** Clears the canvas: every node, arrow, note and piece of text. An edit like any other, so it can be undone. */
+export function clearAll(doc: Document): Document {
+  return isEmpty(doc) ? doc : emptyDocument()
 }

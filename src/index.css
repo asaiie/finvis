@@ -14,6 +14,16 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/*
+ * The app is light only. React Flow's stylesheet asks for light and dark (color-scheme: light dark, with
+ * light-dark() colours), which turned the canvas near-black on computers in dark mode. This pins it to
+ * light; :root .react-flow outranks React Flow's own .react-flow rule, which loads after this file.
+ */
+:root,
+:root .react-flow {
+  color-scheme: light;
+}
+
 * {
   box-sizing: border-box;
 }

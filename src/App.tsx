@@ -23,7 +23,7 @@ import { TextNode } from './nodes/TextNode'
 import { Edge } from './edges/Edge'
 import { PreviewEdge } from './edges/PreviewEdge'
 import type { Position } from './core/document'
-import { canConnect, connect, deleteItems, moveItems, updateNote, type Deletion, type Move } from './core/actions'
+import { canConnect, clearAll, connect, deleteItems, isEmpty, moveItems, updateNote, type Deletion, type Move } from './core/actions'
 import { dispatch, dispatchUnrecorded, getDocument, redo, undo, useDocument } from './core/store'
 import { ripple } from './core/ripple'
 import { playRipple } from './canvas/rippleStore'
@@ -113,6 +113,7 @@ function Canvas() {
   }, [])
   const canUndo = useDocument((s) => s.past.length > 0)
   const canRedo = useDocument((s) => s.future.length > 0)
+  const empty = useDocument((s) => isEmpty(s.doc))
 
   // After an edit that changes values, show the change spreading through the model.
   useEffect(
@@ -326,6 +327,14 @@ function Canvas() {
           <ControlButton onClick={redo} disabled={!canRedo} title="Redo (⇧⌘Z)" aria-label="Redo">
             <UndoIcon flipped />
           </ControlButton>
+          <ControlButton
+            onClick={() => dispatch(clearAll)}
+            disabled={empty}
+            title="Clear the canvas (⌘Z brings it back)"
+            aria-label="Clear the canvas"
+          >
+            <ClearIcon />
+          </ControlButton>
         </Controls>
         <RippleChips />
       </ReactFlow>
@@ -334,6 +343,16 @@ function Canvas() {
 }
 
 /** A curved arrow back (undo), or forward when flipped (redo). */
+/** A wastebasket. */
+function ClearIcon() {
+  return (
+    <svg viewBox="0 0 16 16" style={{ fill: 'none' }} aria-hidden>
+      <path d="M2.5 4.5h11M6.5 4.5V3h3v1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4 4.5l.7 9h6.6l.7-9" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 function UndoIcon({ flipped = false }: { flipped?: boolean }) {
   return (
     <svg viewBox="0 0 16 16" style={{ fill: 'none', transform: flipped ? 'scaleX(-1)' : undefined }} aria-hidden>
