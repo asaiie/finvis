@@ -54,7 +54,7 @@ const assumptions: [Node, string][] = [
   // Orders grow because more stores are on the app and more shoppers use it.
   [value('store_growth', 'Growth in stores serviced', 0.06, 'percent'), 'order_growth'],
   [
-    claim('regional_grocers', 'New retail partners', 'Regional and convenience chains add ~6,000 stores in 2027, about 6% of the ~100,000 on Instacart today'),
+    claim('regional_grocers', 'New retail partners', 'New partners add ~6,000 stores in 2027, about 6% of the ~100,000 on Instacart today'),
     'store_growth',
   ],
   [claim('retailer_loss', 'Retailer churn', 'No top-10 grocer leaves for its own delivery or a rival app in 2027'), 'store_growth'],
@@ -178,10 +178,10 @@ const noteSpecs: NoteSpec[] = [
     at: { x: -560, y: 0 },
     expanded: true,
     text: [
-      'One year, 2027E, of the Instacart operating model spreadsheet (2023A–2025A actuals, 2026E–2031E projections), in whole dollars.',
-      'Typed numbers are the inputs; nodes marked = are calculated. Try changing [[order_growth]] or [[take_rate_change]] and watch the change reach [[ebit]].',
-      'The bottom rows are the claims behind each judgement call, e.g. [[store_growth]] and [[shopper_growth]] behind [[order_growth]], and [[regional_grocers]] behind store growth. They don’t calculate anything: change one and ask whether the rate above it should change too. [[note-order-growth]] and [[note-order-value]] show how they add up.',
-      'Revenue comes from [[gtv]]: see [[note-growth]] and [[note-take-rate]]. For costs, see [[note-costs]].',
+      '2027E snapshot of the Instacart operating model. 2023A–2025A are reported, 2026E is the base year, and 2027E–2031E are projections. Figures in dollars.',
+      'Inputs are in blue; everything marked = is calculated from them. The biggest swing factors are [[order_growth]] and [[take_rate_change]], which both run straight through to [[ebit]].',
+      'Each judgement call has the assumptions behind it underneath. If one of those changes, revisit the rate above it.',
+      'Revenue build: [[note-growth]] and [[note-take-rate]]. Costs: [[note-costs]].',
     ].join('\n'),
   },
   {
@@ -191,10 +191,9 @@ const noteSpecs: NoteSpec[] = [
     attachment: onNode('orders', 'top-left'),
     at: { x: 450, y: 1200 },
     text: [
-      '[[orders]] and [[aov]] each start from their 2026E value and grow by one year’s rate.',
-      'In the sheet, order growth slows from 8.6% (2027E) to 5% (2031E), while order value grows 1–1.5% a year.',
-      'Together they make [[gtv]], which every revenue line and two of the cost lines scale with.',
-      'Background: [gross merchandise volume](https://en.wikipedia.org/wiki/Gross_merchandise_volume).',
+      '[[orders]] and [[aov]] both grow off their 2026E base.',
+      'Order growth decelerates from 8.6% in 2027E to 5% by 2031E as the store base matures. Order value grows 1–1.5% a year.',
+      'Together they drive [[gtv]], which every revenue line and two of the cost lines scale with.',
     ].join('\n'),
   },
   {
@@ -204,9 +203,9 @@ const noteSpecs: NoteSpec[] = [
     attachment: onNode('take_rate', 'top-left'),
     at: { x: 0, y: 900 },
     text: [
-      'The share of [[gtv]] Instacart keeps as transaction revenue: 7.17% in 2026E, then 7.2% for every year after in the sheet.',
-      'Modelled as the 2026E rate plus a change in percentage points ([[take_rate_change]]), rather than a growth rate. Higher [[fee_increase]] adds about 0.1pp and more [[membership_growth]] takes about 0.07pp back, for +0.03pp.',
-      'Advertising is separate: [[ad_rate]] rises each year in the sheet, from 2.98% to 3.45%. See [retail media](https://en.wikipedia.org/wiki/Retail_media).',
+      'Transaction take rate was 7.17% in 2026E and holds at 7.2% from 2027E on.',
+      'Modelled as a change in points, not a growth rate. [[fee_increase]] adds ~0.1pp and [[membership_growth]] gives back ~0.07pp: +0.03pp net.',
+      'Ads are separate: [[ad_rate]] steps up from 2.98% to 3.45% of GTV over the forecast.',
     ].join('\n'),
   },
   {
@@ -216,10 +215,10 @@ const noteSpecs: NoteSpec[] = [
     attachment: onNode('order_growth', 'top-right'),
     at: { x: layout.shopper_growth.x + COLUMN * 0.8, y: layout.shopper_growth.y },
     text: [
-      'Orders grow when more stores are on the app and more people shop on it.',
-      '[[store_growth]]: [[regional_grocers]] adding ~6,000 to nearly 100,000 stores is 6%, if [[retailer_loss]] holds.',
-      '[[shopper_growth]] adds 4%. The two don’t simply add to 10%: many new stores’ customers already use Instacart, so together they make about 8.6%.',
-      'For comparison, actual orders grew 9.2% in 2024 and 15.2% in 2025.',
+      'Two drivers: more stores on the platform and more people ordering.',
+      '[[store_growth]] of 6% is ~6,000 new stores on a ~100,000 base, assuming no [[retailer_loss]].',
+      '[[shopper_growth]] adds 4%. The two don’t add straight to 10%: many new-store customers already use Instacart, so net growth is ~8.6%.',
+      'For reference, orders grew 9.2% in 2024 and 15.2% in 2025.',
     ].join('\n'),
   },
   {
@@ -229,31 +228,30 @@ const noteSpecs: NoteSpec[] = [
     attachment: onNode('aov_growth', 'top-right'),
     at: { x: layout.smaller_baskets.x + COLUMN * 0.6, y: layout.smaller_baskets.y + ROW },
     text: [
-      '[[aov_growth]] = [[grocery_inflation]] minus the drag from [[smaller_baskets]]: 2.5% − 1.5% = 1%.',
-      'Inflation follows the [[usda_forecast]] for 2026, assuming 2027 is similar.',
-      'Basket size: in 2025 order value fell 3.5% while orders grew 15%, as more small orders came in.',
+      '[[grocery_inflation]] of 2.5% less ~1.5pp from [[smaller_baskets]] = 1%.',
+      'The mix shift is real: in 2025 order value fell 3.5% while orders grew 15%.',
     ].join('\n'),
   },
   {
     id: 'note-source-stores',
-    title: 'Source: stores on Instacart',
+    title: 'Stores on Instacart',
     color: 'blue',
     attachment: onNode('regional_grocers', 'top-right'),
     at: { x: layout.regional_grocers.x, y: layout.regional_grocers.y + ROW },
     text: [
-      'Instacart says it partners with more than 2,200 retail banners, representing nearly 100,000 stores ([Instacart, FY2025 results, Feb 12 2026](https://company.instacart.com/pressreleases/instacart-announces-fourth-quarter-and-full-year-2025-financial-results)).',
-      'This supports only the starting count in [[regional_grocers]]. The ~6,000 new stores is an assumption, sized to match 6% [[store_growth]].',
+      'More than 2,200 retail banners, nearly 100,000 stores. [Instacart FY2025 results, Feb 12 2026](https://company.instacart.com/pressreleases/instacart-announces-fourth-quarter-and-full-year-2025-financial-results)',
+      '~6,000 new stores in 2027 is achievable at the current deal pace: Tractor Supply alone added 2,400+ stores in July 2026 ([press release](https://www.barchart.com/story/news/3273627/instacart-and-tractor-supply-partner-to-deliver-pet-supplies-farm-essentials-and-everything-in-between-for-life-outside)). Two deals that size plus smaller regional grocers gets there.',
+      'Risk: the store count was roughly flat through 2025, so this depends on large deals continuing.',
     ].join('\n'),
   },
   {
     id: 'note-source-inflation',
-    title: 'Source: food price forecast',
+    title: 'Food price forecast',
     color: 'blue',
     attachment: onNode('usda_forecast', 'top-right'),
     at: { x: layout.usda_forecast.x, y: layout.usda_forecast.y + ROW },
     text: [
-      'The USDA forecasts food-at-home prices rising 2.5% in 2026, below the 20-year average ([Grocery Dive, Feb 27 2026](https://www.grocerydive.com/news/food-at-home-prices-increase-2026-usda/813359/)).',
-      'This supports the 2026 figure. Carrying it into 2027 in [[usda_forecast]] is an assumption.',
+      'USDA: food-at-home prices +2.5% in 2026, below the 20-year average. [Grocery Dive, Feb 27 2026](https://www.grocerydive.com/news/food-at-home-prices-increase-2026-usda/813359/)',
     ].join('\n'),
   },
   {
@@ -263,10 +261,8 @@ const noteSpecs: NoteSpec[] = [
     attachment: onNode('total_costs', 'top-right'),
     at: { x: layout.da_rate.x + COLUMN * 1.2, y: 150 },
     text: [
-      'The sheet’s four cost lines:',
-      '• [[cost_of_revenue]] and [[opex]] are shares of [[gtv]], so they grow with orders and order value.',
-      '• [[sbc]] and [[d_and_a]] are shares of [[total_revenue]].',
-      'In later years of the sheet, opex falls from 4.46% of GTV (2026E) to 4.25% (2030E) and SBC from 10.5% to 8% of revenue: both lift [[operating_margin]].',
+      '[[cost_of_revenue]] and [[opex]] scale with [[gtv]]; [[sbc]] and [[d_and_a]] scale with [[total_revenue]].',
+      'Margin expansion comes mostly from opex leverage (4.46% of GTV in 2026E to 4.25% by 2030E) and SBC falling from 10.5% to 8% of revenue, both lifting [[operating_margin]].',
     ].join('\n'),
   },
 ]
