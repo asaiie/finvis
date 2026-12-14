@@ -91,6 +91,7 @@ body,
 
 .model-node__label {
   font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
   color: var(--fg);
 }

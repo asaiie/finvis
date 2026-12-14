@@ -36,7 +36,4 @@ npm test
 ## Deploying
 
 The application is hosted on GitHub Pages at
-https://asaiie.github.io/finvis/.
-
-Every push to `main` automatically builds and deploys
-the application through GitHub Actions.
+https://amitsai.com/finvis/.
