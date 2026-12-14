@@ -1,15 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { emptyDocument, type Document } from './core/document'
-import { sampleDocument } from './core/sample'
+import { instacartDocument } from './core/instacartSample'
+import { isEmpty } from './core/actions'
 import { dispatch, getDocument } from './core/store'
 import { importXlsx, type ImportSummary as Summary } from './import/toDocument'
 import { ImportError } from './import/xlsx'
 
 /** The whole document swapped for another, as one edit (so it can be undone). */
 const replaceWith = (_doc: Document, next: Document) => next
-
-const isEmpty = (doc: Document) => !Object.keys(doc.model.nodes).length && !Object.keys(doc.notes).length && !Object.keys(doc.texts).length
 
 /** Replaces the canvas, asking first if there's anything on it. Returns whether it did. */
 function replaceCanvas(next: Document): boolean {
@@ -86,9 +85,9 @@ export function StartScreen({ closable, onClose }: { closable: boolean; onClose:
             <strong>{busy ? 'Importing…' : 'Import from Excel'}</strong>
             <span>An operating model (.xlsx): line items down the side, years across the top.</span>
           </button>
-          <button type="button" className="start__option" onClick={() => start(sampleDocument())}>
+          <button type="button" className="start__option" onClick={() => start(instacartDocument())}>
             <strong>Sample</strong>
-            <span>Profit from Revenue and Costs, with notes.</span>
+            <span>One year of an Instacart operating model, with notes.</span>
           </button>
         </div>
         <input

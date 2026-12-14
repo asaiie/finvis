@@ -7,6 +7,8 @@ const SCALES = [
   { suffix: 'K', factor: 1e3 },
 ]
 
+const plainFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 })
+// Dollars show to the cent: a calculated amount like 115.0895 shows as $115.09 (editing shows it in full).
 const centsFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 /** Every digit the number has, so saving an edit unchanged gives back exactly the same value. */
@@ -60,52 +62,70 @@ export function parseNumber(text: string, currentUnit: NumberUnit | undefined): 
   return { value: factor === 1 ? value : Math.round(value * 1e6) / 1e6, unit: dollar ? 'dollar' : undefined }
 }
 
-/** A stored fraction as a percentage, e.g. 0.125 → "12.5%": two decimals, or two significant digits below 1%. */
-function percentString(value: number): string {
+/** The largest K/M/B/T form that says exactly the same amount with at most two decimals, e.g. 3.2B; else undefined. */
+function abbreviate(value: number): string | undefined {
+  const magnitude = Math.abs(value)
+  for (const { suffix, factor } of SCALES) {
+    if (magnitude < factor) continue
+    const short = Math.round((magnitude / factor) * 100) / 100
+    // Tolerance well below a cent, for floating-point error only: anything real (even 1 cent) stays in full.
+    if (Math.abs(short * factor - magnitude) < 1e-4) return `${plainFormat.format(short)}${suffix}`
+    return undefined
+  }
+  return undefined
+}
+
+const percentShown = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+
+/**
+ * A stored fraction as a percentage, e.g. 0.125 → "12.5%". Shown to 2 decimals (a calculated margin
+ * like 0.19495122 shows as 19.5%); in full when `exact`, for editing, so saving it unchanged keeps it.
+ */
+function percentString(value: number, exact = false): string {
   // Multiplying by 100 leaves floating-point error (0.07 × 100 = 7.000000000000001); round it off.
-  const pct = Math.round(value * 100 * 1e9) / 1e9
-  return `${(Math.abs(pct) >= 1 || pct === 0 ? twoDecimals : twoSignificant).format(pct)}%`
+  // For editing, parseNumber keeps fractions to 12 decimals, so a percentage needs 10 (rounding there only removes floating-point error).
+  const percent = exact ? Math.round(value * 100 * 1e10) / 1e10 : Math.round(value * 100 * 1e6) / 1e6
+  return `${(exact ? fullFormat : percentShown).format(percent)}%`
+}
+
+/** How a number node shows its value: "$3.2B", "$3,200,000,001", "$12.50", "$1,234", "12.5%", or plain "3,200,000". */
+export function formatNumber(value: number, unit: NumberUnit | undefined): string {
+  if (unit === 'percent') return percentString(value)
+  if (unit !== 'dollar') return plainFormat.format(value)
+  const sign = value < 0 ? '-' : ''
+  const magnitude = Math.abs(value)
+  const short = abbreviate(magnitude)
+  if (short) return `${sign}$${short}`
+  // Cents only when the amount has them.
+  const full = Number.isInteger(magnitude) ? wholeFormat.format(magnitude) : centsFormat.format(magnitude)
+  return `${sign}$${full}`
 }
 
 const twoDecimals = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-const twoSignificant = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 })
-const threeSignificant = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 })
 
 /**
- * A size rounded for reading at a glance: 6.73B, 539M (three significant digits) from a million up;
- * whole with commas from a thousand (1,234); below that, as is to two decimals, or three significant digits below 1.
+ * How a calculated value shows: rounded for reading, since nobody typed it. A million or more is
+ * abbreviated to 2 decimals ("$46.37B", "402.91M"); below that, dollars show to the cent and plain
+ * numbers to 2 decimals; percentages to 2 decimals. (The exact value is in the node's tooltip.)
  */
-function readable(magnitude: number, cents: boolean): string {
-  for (const [i, { suffix, factor }] of SCALES.entries()) {
-    if (factor < 1e6 || magnitude < factor) continue
-    const short = threeSignificant.format(magnitude / factor)
-    // 999.6M rounds to "1,000M": say 1B instead.
-    if (short === '1,000' && i > 0) return `1${SCALES[i - 1].suffix}`
-    return `${short}${suffix}`
-  }
-  if (magnitude >= 1e3) return wholeFormat.format(magnitude)
-  if (cents) return Number.isInteger(magnitude) ? wholeFormat.format(magnitude) : centsFormat.format(magnitude)
-  return magnitude >= 1 || magnitude === 0 ? twoDecimals.format(magnitude) : threeSignificant.format(magnitude)
-}
-
-/**
- * How a number node shows its value, rounded to read at a glance: "$3.2B", "$6.73B", "$1,234", "$12.50", "12.5%", "520M".
- * The exact value is in the edit box and on hover (editableNumber).
- */
-export function formatNumber(value: number, unit: NumberUnit | undefined): string {
+export function formatCalculated(value: number, unit: NumberUnit | undefined): string {
   if (unit === 'percent') return percentString(value)
   const sign = value < 0 ? '-' : ''
-  return `${sign}${unit === 'dollar' ? '$' : ''}${readable(Math.abs(value), unit === 'dollar')}`
+  const dollar = unit === 'dollar' ? '$' : ''
+  const magnitude = Math.abs(value)
+  // The largest scale it's at least 1 of, after rounding (so 999,999,999.6 is $1B, not $1,000M).
+  for (const { suffix, factor } of SCALES) {
+    if (factor < 1e6) break
+    const short = Math.round((magnitude / factor) * 100) / 100
+    if (short >= 1) return `${sign}${dollar}${twoDecimals.format(short)}${suffix}`
+  }
+  return unit === 'dollar' ? formatNumber(value, unit) : twoDecimals.format(value)
 }
 
-/**
- * What the input starts with when editing: the full amount with commas, and its "$" or "%" so saving it unchanged keeps the unit.
- * Unlike what the node shows, nothing is rounded away: saving it unchanged must give back exactly the same value.
- */
+/** What the input starts with when editing: the full amount with commas, and its "$" or "%" so saving it unchanged keeps the unit. */
 export function editableNumber(value: number | null, unit: NumberUnit | undefined): string {
   if (value === null) return ''
-  // parseNumber keeps fractions to 12 decimals, so a percentage needs 10; rounding there only removes floating-point error.
-  if (unit === 'percent') return `${fullFormat.format(Math.round(value * 100 * 1e10) / 1e10)}%`
+  if (unit === 'percent') return percentString(value, true)
   const sign = value < 0 ? '-' : ''
   return unit === 'dollar' ? `${sign}$${fullFormat.format(Math.abs(value))}` : fullFormat.format(value)
 }

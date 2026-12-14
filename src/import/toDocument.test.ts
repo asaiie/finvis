@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { computeValues } from '../core/engine'
-import { formatNumber } from '../core/numbers'
+import { formatCalculated, formatNumber } from '../core/numbers'
 import { importXlsx, scaleFrom } from './toDocument'
 import { ImportError, shiftReferences } from './xlsx'
 import { parseXml } from './xml'
@@ -16,7 +16,7 @@ describe('importing the Instacart operating model', () => {
   const shown = (name: string) => {
     const n = byName(name)
     const r = computeValues(doc)[n.id]
-    if (r) return r.ok ? formatNumber(r.value, r.unit) : 'error'
+    if (r) return r.ok ? formatCalculated(r.value, r.unit) : 'error'
     return n.kind === 'number' && n.value !== null ? formatNumber(n.value, n.unit) : ''
   }
 
@@ -51,7 +51,8 @@ describe('importing the Instacart operating model', () => {
   it('applies "$ in millions" except where a line item says its own unit; percentages are never scaled', () => {
     expect(shown('Total revenue')).toBe('$6.73B')
     expect(shown('Average order value ($)')).toBe('$121.55')
-    expect(shown('Orders (millions)')).toBe('520M')
+    // Typed-in values show exactly (an imported one is Excel's result); calculated ones are rounded.
+    expect(shown('Orders (millions)')).toBe('520,130,066.35464')
     expect(shown('Transaction take rate (% of GTV)')).toBe('7.2%')
     expect(shown('Operating margin %')).toBe('25.45%')
   })

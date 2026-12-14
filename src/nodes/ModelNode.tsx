@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Handle, NodeToolbar, Position, useConnection, type NodeProps } from '@xyflow/react'
 import { EditableText } from './EditableText'
-import { editableNumber, formatNumber, parseNumber } from '../core/numbers'
+import { editableNumber, formatCalculated, formatNumber, parseNumber } from '../core/numbers'
 import type { Node, NodeKind } from '../core/document'
 import { chooseKind, setFormula, setLabel, setNumber, setTextValue, setToggle } from '../core/actions'
 import { dispatch, getDocument, useDocument } from '../core/store'
@@ -64,13 +64,14 @@ function NumberValue({ node: v }: { node: NumberNode }) {
         <span className="formula-badge" aria-label="Calculated">
           =
         </span>
-        {formatNumber(result.value, result.unit)}
+        {formatCalculated(result.value, result.unit)}
       </>
     ) : (
       <span className="model-node__error">{errorShort}</span>
     )
-    // The formula, then its exact result or what's wrong.
-    title = result.ok ? `${readable}\n= ${editableNumber(result.value, result.unit)}` : errorLong ? `${readable}\n${errorLong}` : readable
+    // The formula, then the exact result (the node shows it rounded) or what's wrong.
+    const exact = result.ok ? `= ${editableNumber(result.value, result.unit)}` : undefined
+    title = `${readable}\n${errorLong ?? exact}`
   }
 
   return (

@@ -1,15 +1,19 @@
 import { create } from 'zustand'
 import { emptyDocument, type Document } from './document'
+import { instacartDocument } from './instacartSample'
 import { record, redo as redoIn, replace, startHistory, undo as undoIn, type History } from './history'
 import { loadSaved, startAutosave } from './autosave'
 
 /**
  * The one place the document lives, with its undo history. The canvas reads it; every change goes
  * through `dispatch` (an edit, which can be undone) or `dispatchUnrecorded` (opening or closing a note).
- * Opens with the document saved in this browser, or an empty one (and the start screen) if there isn't one.
+ * Opens with the document saved in this browser. If there isn't one, it opens empty with the start screen
+ * (Blank / Import / Sample), unless the address asks for the sample (?sample, below).
  */
 const saved = loadSaved()
-export const openedSavedDocument = saved !== undefined
+const sampleRequested = typeof location !== 'undefined' && new URL(location.href).searchParams.has('sample')
+/** Whether to show the start screen on opening: a first visit, without ?sample. */
+export const showStartScreen = saved === undefined && !sampleRequested
 export const useDocument = create<History>(() => startHistory(saved ?? emptyDocument()))
 
 type Action<Args extends unknown[]> = (doc: Document, ...args: Args) => Document
@@ -38,3 +42,15 @@ const stopAutosave = startAutosave(getDocument, (onChange) =>
 )
 // When this module is hot-reloaded in development, stop the old copy's autosave.
 import.meta.hot?.dispose(stopAutosave)
+
+// Opening the app with ?sample in the address (e.g. localhost:5173/?sample) loads the sample over the
+// document, as an edit: ⌘Z goes back to what was there. Then ?sample comes off the address, so
+// refreshing doesn't load it again. (After the autosave starts, so the sample is saved like any edit.)
+if (typeof location !== 'undefined') {
+  const url = new URL(location.href)
+  if (url.searchParams.has('sample')) {
+    useDocument.setState((state) => record(state, instacartDocument()))
+    url.searchParams.delete('sample')
+    history.replaceState(history.state, '', url)
+  }
+}

@@ -38,6 +38,12 @@ describe('inferUnit', () => {
     ['=[[takeRate]] * 2', 'percent'],
     ['=[[revenue]] * [[costs]]', undefined],
     ['=[[orders]] * 3', undefined],
+    // a plain node is a count: a % scales it but it stays a count
+    ['=[[orders]] * (1 + [[growth]])', undefined],
+    ['=[[orders]] * [[growth]]', undefined],
+    ['=[[orders]] * 5%', undefined],
+    ['=[[revenue]] * (1 + [[growth]])', 'dollar'],
+    ['=5 * 5%', 'percent'],
     // dividing
     ['=[[profit]] / [[revenue]]', 'percent'],
     ['=[[revenue]] / [[orders]]', 'dollar'],

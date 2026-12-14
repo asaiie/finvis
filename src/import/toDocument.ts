@@ -14,7 +14,7 @@ import { emptyDocument } from '../core/document'
 import { computeValues } from '../core/engine'
 import { formulaCreatesCycle, modelEdges } from '../core/graph'
 import { parseFormula } from '../core/formula/parse'
-import { formatNumber } from '../core/numbers'
+import { formatCalculated, formatNumber } from '../core/numbers'
 import dagre from '@dagrejs/dagre'
 import { columnName, ImportError, parseAddress, readXlsx, type Cell, type Sheet, type Workbook } from './xlsx'
 
@@ -229,8 +229,8 @@ export function workbookToDocument(workbook: Workbook): Imported {
     if (!close) {
       differs.push({
         name: row.name,
-        here: here?.ok ? formatNumber(here.value, here.unit) : "can't be calculated",
-        excel: formatNumber(expected, row.unit),
+        here: here?.ok ? formatCalculated(here.value, here.unit) : "can't be calculated",
+        excel: formatCalculated(expected, row.unit),
       })
     }
   }
@@ -422,7 +422,7 @@ function layOut(
     ids.map((id) => {
       const n = doc.model.nodes[id]
       const r = computed[id]
-      const shown = r?.ok ? formatNumber(r.value, r.unit) : n.kind === 'number' && n.value !== null ? formatNumber(n.value, n.unit) : ''
+      const shown = r?.ok ? formatCalculated(r.value, r.unit) : n.kind === 'number' && n.value !== null ? formatNumber(n.value, n.unit) : ''
       return [id, sizeOf(n, shown)]
     }),
   )

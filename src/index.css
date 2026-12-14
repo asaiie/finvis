@@ -9,13 +9,20 @@
   --no: #f6c4c4; /* pastel red */
   --input: #1d4ed8; /* typed-in values, blue as in spreadsheets (calculated ones stay black) */
 
-  /* The app is light only. React Flow follows the system's dark mode otherwise (a dark canvas under black text). */
-  color-scheme: light;
-
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--fg);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * The app is light only. React Flow's stylesheet asks for light and dark (color-scheme: light dark, with
+ * light-dark() colours), which turned the canvas near-black on computers in dark mode. This pins it to
+ * light; :root .react-flow outranks React Flow's own .react-flow rule, which loads after this file.
+ */
+:root,
+:root .react-flow {
+  color-scheme: light;
 }
 
 * {
