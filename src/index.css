@@ -7,6 +7,10 @@
   --highlight-soft: #e3f2fc;
   --yes: #bfe8c6; /* pastel green */
   --no: #f6c4c4; /* pastel red */
+  --input: #1d4ed8; /* typed-in values, blue as in spreadsheets (calculated ones stay black) */
+
+  /* The app is light only. React Flow follows the system's dark mode otherwise (a dark canvas under black text). */
+  color-scheme: light;
 
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--fg);
@@ -103,6 +107,10 @@ body,
 }
 
 .model-node__label.is-empty,
+.model-node__value.is-input {
+  color: var(--input);
+}
+
 .model-node__value.is-empty {
   color: var(--muted);
 }
@@ -942,4 +950,175 @@ textarea.editable-text__input {
 .sidebar.is-collapsed .sidebar__title,
 .sidebar.is-collapsed .sidebar__label {
   display: none;
+}
+
+.sidebar__item--new {
+  cursor: pointer;
+}
+
+.sidebar__divider {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--border);
+}
+
+/* ---------- Start screen and import summary ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.start {
+  position: relative;
+  width: min(640px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid var(--fg);
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08);
+}
+
+.start__title {
+  margin: 0 0 18px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.start__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.start__close:hover {
+  background: #f2f2f2;
+}
+
+.start__options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.start__option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 120px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.start__option strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.start__option span {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.start__option:hover:not(:disabled) {
+  border-color: #5aaee6;
+  background: var(--highlight-soft);
+}
+
+.start__option:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.start__problem {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdeaea;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.start__fine-print {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.start--summary section {
+  margin-top: 18px;
+}
+
+.start--summary h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.start--summary ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.summary__counts {
+  margin: -8px 0 0;
+  font-size: 14px;
+}
+
+.summary__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.summary__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.summary__done {
+  padding: 8px 18px;
+  border: 1px solid var(--fg);
+  border-radius: 8px;
+  background: var(--fg);
+  color: var(--bg);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .start__options {
+    grid-template-columns: 1fr;
+  }
 }

@@ -27,6 +27,7 @@ export const FUNCTIONS = {
   IF: { min: 3, max: 3, usage: 'IF(condition, value if true, value if false)' },
   MIN: { min: 1, max: Infinity, usage: 'MIN(value, …)' },
   MAX: { min: 1, max: Infinity, usage: 'MAX(value, …)' },
+  SUM: { min: 1, max: Infinity, usage: 'SUM(value, …)' },
 } as const
 export type FunctionName = keyof typeof FUNCTIONS
 

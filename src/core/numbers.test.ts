@@ -9,10 +9,13 @@ function shows(text: string): string | undefined {
 }
 
 describe('plain numbers', () => {
-  it('accepts commas and shorthand, and shows them in full', () => {
+  it('accepts commas and shorthand, and shows them rounded to read at a glance', () => {
     expect(parseNumber('3,200,000', undefined)).toEqual({ value: 3_200_000, unit: undefined })
     expect(shows('12k')).toBe('12,000')
     expect(shows('-12.5')).toBe('-12.5')
+    expect(shows('520,130,066.35464')).toBe('520M')
+    expect(shows('1234.5678')).toBe('1,235')
+    expect(shows('0.123456')).toBe('0.123')
   })
 
   it('rejects anything that is not a number', () => {
@@ -25,25 +28,28 @@ describe('plain numbers', () => {
 })
 
 describe('dollars', () => {
-  it('abbreviates only when exact with at most two decimals', () => {
+  it('abbreviates from a million up, to three significant digits', () => {
     expect(shows('$3,200,000,000')).toBe('$3.2B')
     expect(shows('$3.2B')).toBe('$3.2B')
-    expect(shows('$3,200,000,001')).toBe('$3,200,000,001')
-    expect(shows('$3,250,000,000')).toBe('$3.25B')
-    expect(shows('$3,256,000,000')).toBe('$3,256,000,000')
-    expect(shows('$1,500')).toBe('$1.5K')
-    expect(shows('$1,234')).toBe('$1,234')
+    expect(shows('$3,200,000,001')).toBe('$3.2B')
+    expect(shows('$3,256,000,000')).toBe('$3.26B')
+    expect(shows('$6,733,126,449.66')).toBe('$6.73B')
+    expect(shows('$538,650,115.97')).toBe('$539M')
+    expect(shows('$999,600,000')).toBe('$1B')
     expect(shows('$450M')).toBe('$450M')
   })
 
-  it('shows cents only when there are some', () => {
+  it('shows thousands whole, and cents below that only when there are some', () => {
+    expect(shows('$1,500')).toBe('$1,500')
+    expect(shows('$1,234.56')).toBe('$1,235')
     expect(shows('$12.5')).toBe('$12.50')
+    expect(shows('$121.550067')).toBe('$121.55')
     expect(shows('$0.07')).toBe('$0.07')
-    expect(shows('$1,500,000.01')).toBe('$1,500,000.01')
+    expect(shows('$40')).toBe('$40')
   })
 
   it('handles negatives either way round', () => {
-    expect(shows('-$5,000')).toBe('-$5K')
+    expect(shows('-$5,000')).toBe('-$5,000')
     expect(shows('$-3.2b')).toBe('-$3.2B')
   })
 
@@ -63,6 +69,13 @@ describe('percentages', () => {
     expect(shows('-5%')).toBe('-5%')
     expect(shows('1,000%')).toBe('1,000%')
     expect(editableNumber(0.125, 'percent')).toBe('12.5%')
+  })
+
+  it('shows two decimals, or two significant digits below 1%', () => {
+    expect(formatNumber(0.25450235, 'percent')).toBe('25.45%')
+    expect(formatNumber(0.0758519, 'percent')).toBe('7.59%')
+    expect(formatNumber(0.000123, 'percent')).toBe('0.012%')
+    expect(formatNumber(0, 'percent')).toBe('0%')
   })
 })
 

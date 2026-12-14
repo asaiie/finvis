@@ -1,15 +1,16 @@
 import { create } from 'zustand'
-import type { Document } from './document'
-import { sampleDocument } from './sample'
+import { emptyDocument, type Document } from './document'
 import { record, redo as redoIn, replace, startHistory, undo as undoIn, type History } from './history'
 import { loadSaved, startAutosave } from './autosave'
 
 /**
  * The one place the document lives, with its undo history. The canvas reads it; every change goes
  * through `dispatch` (an edit, which can be undone) or `dispatchUnrecorded` (opening or closing a note).
- * Opens with the document saved in this browser, or the sample if there isn't one.
+ * Opens with the document saved in this browser, or an empty one (and the start screen) if there isn't one.
  */
-export const useDocument = create<History>(() => startHistory(loadSaved() ?? sampleDocument()))
+const saved = loadSaved()
+export const openedSavedDocument = saved !== undefined
+export const useDocument = create<History>(() => startHistory(saved ?? emptyDocument()))
 
 type Action<Args extends unknown[]> = (doc: Document, ...args: Args) => Document
 

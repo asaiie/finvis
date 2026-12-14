@@ -7,8 +7,7 @@ const SCALES = [
   { suffix: 'K', factor: 1e3 },
 ]
 
-const plainFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 })
-const centsFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+const centsFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 /** Every digit the number has, so saving an edit unchanged gives back exactly the same value. */
 const fullFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 })
@@ -61,36 +60,42 @@ export function parseNumber(text: string, currentUnit: NumberUnit | undefined): 
   return { value: factor === 1 ? value : Math.round(value * 1e6) / 1e6, unit: dollar ? 'dollar' : undefined }
 }
 
-/** The largest K/M/B/T form that says exactly the same amount with at most two decimals, e.g. 3.2B; else undefined. */
-function abbreviate(value: number): string | undefined {
-  const magnitude = Math.abs(value)
-  for (const { suffix, factor } of SCALES) {
-    if (magnitude < factor) continue
-    const short = Math.round((magnitude / factor) * 100) / 100
-    // Tolerance well below a cent, for floating-point error only: anything real (even 1 cent) stays in full.
-    if (Math.abs(short * factor - magnitude) < 1e-4) return `${plainFormat.format(short)}${suffix}`
-    return undefined
-  }
-  return undefined
-}
-
-/** A stored fraction as a percentage, e.g. 0.125 → "12.5%". */
+/** A stored fraction as a percentage, e.g. 0.125 → "12.5%": two decimals, or two significant digits below 1%. */
 function percentString(value: number): string {
   // Multiplying by 100 leaves floating-point error (0.07 × 100 = 7.000000000000001); round it off.
-  return `${plainFormat.format(Math.round(value * 100 * 1e6) / 1e6)}%`
+  const pct = Math.round(value * 100 * 1e9) / 1e9
+  return `${(Math.abs(pct) >= 1 || pct === 0 ? twoDecimals : twoSignificant).format(pct)}%`
 }
 
-/** How a number node shows its value: "$3.2B", "$3,200,000,001", "$12.50", "$1,234", "12.5%", or plain "3,200,000". */
+const twoDecimals = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const twoSignificant = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 })
+const threeSignificant = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 })
+
+/**
+ * A size rounded for reading at a glance: 6.73B, 539M (three significant digits) from a million up;
+ * whole with commas from a thousand (1,234); below that, as is to two decimals, or three significant digits below 1.
+ */
+function readable(magnitude: number, cents: boolean): string {
+  for (const [i, { suffix, factor }] of SCALES.entries()) {
+    if (factor < 1e6 || magnitude < factor) continue
+    const short = threeSignificant.format(magnitude / factor)
+    // 999.6M rounds to "1,000M": say 1B instead.
+    if (short === '1,000' && i > 0) return `1${SCALES[i - 1].suffix}`
+    return `${short}${suffix}`
+  }
+  if (magnitude >= 1e3) return wholeFormat.format(magnitude)
+  if (cents) return Number.isInteger(magnitude) ? wholeFormat.format(magnitude) : centsFormat.format(magnitude)
+  return magnitude >= 1 || magnitude === 0 ? twoDecimals.format(magnitude) : threeSignificant.format(magnitude)
+}
+
+/**
+ * How a number node shows its value, rounded to read at a glance: "$3.2B", "$6.73B", "$1,234", "$12.50", "12.5%", "520M".
+ * The exact value is in the edit box and on hover (editableNumber).
+ */
 export function formatNumber(value: number, unit: NumberUnit | undefined): string {
   if (unit === 'percent') return percentString(value)
-  if (unit !== 'dollar') return plainFormat.format(value)
   const sign = value < 0 ? '-' : ''
-  const magnitude = Math.abs(value)
-  const short = abbreviate(magnitude)
-  if (short) return `${sign}$${short}`
-  // Cents only when the amount has them.
-  const full = Number.isInteger(magnitude) ? wholeFormat.format(magnitude) : centsFormat.format(magnitude)
-  return `${sign}$${full}`
+  return `${sign}${unit === 'dollar' ? '$' : ''}${readable(Math.abs(value), unit === 'dollar')}`
 }
 
 /**

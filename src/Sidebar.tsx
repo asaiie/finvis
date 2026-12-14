@@ -29,6 +29,14 @@ function TextIcon() {
   )
 }
 
+function NewIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
+      <path d="M4 1.5 H11 L14.5 5 V16.5 H4 Z M11 1.5 V5 H14.5 M9.25 8 V14 M6.25 11 H12.25" fill="none" stroke="#111" strokeWidth="1.25" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function ChevronIcon({ pointing }: { pointing: 'left' | 'right' }) {
   return (
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14">
@@ -50,8 +58,11 @@ const ITEMS: { kind: ItemKind; label: string; icon: ReactNode }[] = [
   { kind: 'text', label: 'Text', icon: <TextIcon /> },
 ]
 
-/** Left sidebar: click an item to add it in the middle of the view, or drag it onto the canvas. Collapses to icons. */
-export function Sidebar({ canvasRef }: { canvasRef: RefObject<HTMLDivElement | null> }) {
+/**
+ * Left sidebar: "New / Import" opens the start screen; click an item to add it in the middle of the view,
+ * or drag it onto the canvas. Collapses to icons.
+ */
+export function Sidebar({ canvasRef, onNew }: { canvasRef: RefObject<HTMLDivElement | null>; onNew: () => void }) {
   const [collapsed, setCollapsed] = useState(false)
   const { screenToFlowPosition } = useReactFlow()
 
@@ -76,6 +87,14 @@ export function Sidebar({ canvasRef }: { canvasRef: RefObject<HTMLDivElement | n
           <ChevronIcon pointing={collapsed ? 'right' : 'left'} />
         </button>
       </div>
+
+      <button type="button" className="sidebar__item sidebar__item--new" title={collapsed ? 'New or import' : undefined} aria-label="New canvas or import" onClick={onNew}>
+        <span className="sidebar__icon">
+          <NewIcon />
+        </span>
+        <span className="sidebar__label">New / Import</span>
+      </button>
+      <div className="sidebar__divider" />
 
       {ITEMS.map((item) => (
         <button

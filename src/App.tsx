@@ -24,7 +24,8 @@ import { Edge } from './edges/Edge'
 import { PreviewEdge } from './edges/PreviewEdge'
 import type { Position } from './core/document'
 import { canConnect, connect, deleteItems, moveItems, updateNote, type Deletion, type Move } from './core/actions'
-import { dispatch, dispatchUnrecorded, getDocument, redo, undo, useDocument } from './core/store'
+import { dispatch, dispatchUnrecorded, getDocument, openedSavedDocument, redo, undo, useDocument } from './core/store'
+import { StartScreen } from './StartScreen'
 import { ripple } from './core/ripple'
 import { playRipple } from './canvas/rippleStore'
 import { RippleChips } from './canvas/RippleChips'
@@ -60,14 +61,18 @@ function toggled(set: ReadonlySet<string>, id: string, on: boolean): ReadonlySet
 
 export default function App() {
   const canvasRef = useRef<HTMLDivElement>(null)
+  // The start screen: on a first visit (nothing saved yet, so a choice must be made), or from "New" (closable).
+  const [start, setStart] = useState<'first' | 'new' | undefined>(openedSavedDocument ? undefined : 'first')
+  const closeStart = useCallback(() => setStart(undefined), [])
   return (
     <ReactFlowProvider>
       <div className="app">
-        <Sidebar canvasRef={canvasRef} />
+        <Sidebar canvasRef={canvasRef} onNew={() => setStart('new')} />
         <div ref={canvasRef} className="canvas">
           <Canvas />
         </div>
       </div>
+      {start && <StartScreen closable={start === 'new'} onClose={closeStart} />}
     </ReactFlowProvider>
   )
 }

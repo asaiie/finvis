@@ -36,7 +36,7 @@ export function inferUnit(expr: Expr, unitOf: UnitOf): Unit {
       return divide(a, b)
     }
     case 'call': {
-      // IF: the unit its two possible results agree on. MIN, MAX: the unit their arguments agree on.
+      // IF: the unit its two possible results agree on. MIN, MAX, SUM: the unit their arguments agree on.
       const results = expr.fn === 'IF' ? expr.args.slice(1) : expr.args
       return results.map((e) => inferUnit(e, unitOf)).reduce(combine)
     }

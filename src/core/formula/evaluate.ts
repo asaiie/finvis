@@ -73,6 +73,7 @@ export function evaluate(expr: Expr, lookup: Lookup): Evaluated {
         if (!v.ok) return v
         values.push(v.value)
       }
+      if (expr.fn === 'SUM') return finite(values.reduce((a, b) => a + b, 0))
       return ok(expr.fn === 'MIN' ? Math.min(...values) : Math.max(...values))
     }
   }

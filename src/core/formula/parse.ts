@@ -9,7 +9,7 @@ import { COMPARISON_OPS, FUNCTIONS, type BinaryOp, type Expr, type FunctionName 
  * - numbers as typed into a node: 5, 2.5, $3.2M, 12%, 450k (no commas: commas separate arguments)
  * - other nodes as [[id]]
  * - + - * / ^, comparisons < <= > >= = <>, and parentheses
- * - IF, MIN, MAX (any capitalisation)
+ * - IF, MIN, MAX, SUM (any capitalisation)
  *
  * Precedence follows Excel, so formulas imported from Excel mean the same thing here, from tightest:
  *   negation, then ^, then * /, then + -, then comparisons.

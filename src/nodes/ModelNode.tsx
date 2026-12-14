@@ -55,8 +55,9 @@ function NumberValue({ node: v }: { node: NumberNode }) {
   const errorShort = useDocument((s) => (result && !result.ok ? describeError(result.error, s.doc).short : undefined))
   const errorLong = useDocument((s) => (result && !result.ok ? describeError(result.error, s.doc).long : undefined))
 
+  // Shown rounded; the exact value is on hover (and in the edit box).
   let display: ReactNode = v.value === null ? '' : formatNumber(v.value, v.unit)
-  let title: string | undefined
+  let title: string | undefined = v.value === null ? undefined : editableNumber(v.value, v.unit)
   if (result) {
     display = result.ok ? (
       <>
@@ -68,12 +69,13 @@ function NumberValue({ node: v }: { node: NumberNode }) {
     ) : (
       <span className="model-node__error">{errorShort}</span>
     )
-    title = errorLong ? `${readable}\n${errorLong}` : readable
+    // The formula, then its exact result or what's wrong.
+    title = result.ok ? `${readable}\n= ${editableNumber(result.value, result.unit)}` : errorLong ? `${readable}\n${errorLong}` : readable
   }
 
   return (
     <EditableText
-      className={`model-node__value${result && !result.ok ? ' has-error' : ''}`}
+      className={`model-node__value${result && !result.ok ? ' has-error' : ''}${formula === undefined ? ' is-input' : ''}`}
       display={display}
       title={title}
       placeholder="Value"

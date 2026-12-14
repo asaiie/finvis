@@ -67,6 +67,12 @@ describe('comparisons and IF', () => {
     expect(value('=MAX([[costs]], [[revenue]])')).toBe(3.2e9)
     expect(value('=MAX(0, [[costs]] - [[revenue]])')).toBe(0)
   })
+
+  it('SUM', () => {
+    expect(value('=SUM(3, -1, 2)')).toBe(4)
+    expect(value('=sum([[costs]], [[revenue]])')).toBe(3.2e9 + 2.9e9)
+    expect(run('=SUM(1, [[empty]])')).toEqual({ ok: false, error: { kind: 'noValue', nodeId: 'empty' } })
+  })
 })
 
 describe('errors', () => {
