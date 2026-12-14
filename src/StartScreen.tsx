@@ -79,15 +79,12 @@ export function StartScreen({ closable, onClose }: { closable: boolean; onClose:
         <div className="start__options">
           <button type="button" className="start__option" onClick={() => start(emptyDocument())}>
             <strong>Blank canvas</strong>
-            <span>Build a model from scratch.</span>
           </button>
           <button type="button" className="start__option" disabled={busy} onClick={() => fileInput.current?.click()}>
-            <strong>{busy ? 'Importing…' : 'Import from Excel'}</strong>
-            <span>An operating model (.xlsx): line items down the side, years across the top.</span>
+            <strong>{busy ? 'Importing…' : 'Import from Excel (.xlsx)'}</strong>
           </button>
           <button type="button" className="start__option" onClick={() => start(instacartDocument())}>
             <strong>Sample</strong>
-            <span>One year of an Instacart operating model, with notes.</span>
           </button>
         </div>
         <input
@@ -106,7 +103,6 @@ export function StartScreen({ closable, onClose }: { closable: boolean; onClose:
             {problem}
           </p>
         )}
-        <p className="start__fine-print">Files are read in this browser; nothing is uploaded.</p>
       </div>
     </div>
   )

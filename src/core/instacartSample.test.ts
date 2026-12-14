@@ -59,6 +59,8 @@ describe('the Instacart sample', () => {
       expect(doc.model.nodes[e.to], e.id).toBeDefined()
       expect(modelEdge(doc, e.id)?.kind, e.id).toBe('informational')
     }
+    // Each assumption is a number or a written claim, not a bare yes/no.
+    for (const e of edges) expect(['number', 'text'], e.from).toContain(doc.model.nodes[e.from].kind)
   })
 
   it('keeps costs to the right of everything under revenue, with a gap', () => {
@@ -76,6 +78,6 @@ describe('the Instacart sample', () => {
       if (n.attachment.kind === 'node') expect(doc.model.nodes[n.attachment.nodeId], n.id).toBeDefined()
       if (n.attachment.kind === 'edge') expect(modelEdge(doc, n.attachment.edgeId), n.id).toBeDefined()
     }
-    expect(Object.values(doc.notes).map((n) => n.number)).toEqual([1, 2, 3, 4])
+    expect(Object.values(doc.notes).map((n) => n.number)).toEqual([1, 2, 3, 4, 5, 6])
   })
 })

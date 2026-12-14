@@ -44,31 +44,32 @@ const nodes: Node[] = [
 
 // ---------- assumptions ----------
 
-// The typed rates above are judgement calls. Under each one sit the beliefs that might lead someone to
-// it: what they expect to happen, not figures from the sheet. They don't feed a formula; a hand-drawn
-// arrow from each one says what it's behind, and changing one is a prompt to rethink the rate above it.
-const yesNo = (id: string, label: string, v: boolean): Node => ({ id, label, kind: 'toggle', value: v })
+// The typed rates above are judgement calls. Under each one sit the claims that might lead someone to
+// it: specific things they expect to happen, not figures from the sheet. They don't feed a formula; a
+// hand-drawn arrow from each one says what it's behind, and changing one is a prompt to rethink the rate
+// above it. Notes on order growth and order value say how the claims add up, with sources.
+const claim = (id: string, label: string, text: string): Node => ({ id, label, kind: 'text', value: text })
 
 const assumptions: [Node, string][] = [
   // Orders grow because more stores are on the app and more shoppers use it.
   [value('store_growth', 'Growth in stores serviced', 0.06, 'percent'), 'order_growth'],
-  [yesNo('regional_grocers', 'More regional grocers join?', true), 'store_growth'],
-  [yesNo('retailer_loss', 'Losing a major retailer?', false), 'store_growth'],
+  [claim('regional_grocers', 'New retail partners', 'Regional and convenience chains add ~6,000 stores to the ~100,000 already on Instacart'), 'store_growth'],
+  [claim('retailer_loss', 'Retailer churn', 'No top-10 grocer leaves for its own delivery or a rival app in 2027'), 'store_growth'],
   [value('shopper_growth', 'Growth in # of shoppers', 0.04, 'percent'), 'order_growth'],
   // Order value grows a little: prices rise, but more orders are small, quick top-ups.
   [value('grocery_inflation', 'Grocery inflation', 0.025, 'percent'), 'aov_growth'],
-  [yesNo('smaller_baskets', 'More small, quick orders?', true), 'aov_growth'],
+  [claim('smaller_baskets', 'Basket size', 'Small top-up orders grow faster than big weekly shops, taking ~1.5pp off order value growth'), 'aov_growth'],
   // Take rate: higher fees push it up, more members on free delivery pull it down.
-  [yesNo('fee_increase', 'Raising service fees?', true), 'take_rate_change'],
-  [yesNo('membership_growth', 'More Instacart+ members?', true), 'take_rate_change'],
+  [claim('fee_increase', 'Service fees', 'Service and delivery fees rise slightly, adding ~0.1pp to take rate'), 'take_rate_change'],
+  [claim('membership_growth', 'Instacart+ members', 'More orders come from members with free delivery, taking ~0.07pp back off'), 'take_rate_change'],
   // Ads: more brands buying, and ads on retailers' own sites.
-  [yesNo('more_advertisers', 'More brands advertising?', true), 'ad_rate'],
-  [yesNo('retailer_site_ads', 'Ads on retailers’ own sites?', true), 'ad_rate'],
-  // Costs: one belief behind each rate.
-  [yesNo('shopper_pay_flat', 'Shopper pay holds steady?', true), 'cost_of_revenue_rate'],
-  [yesNo('hiring_flat', 'Headcount stays flat?', true), 'opex_rate'],
-  [yesNo('smaller_grants', 'Smaller equity grants?', true), 'sbc_rate'],
-  [yesNo('no_new_buildout', 'No big new build-out?', true), 'da_rate'],
+  [claim('more_advertisers', 'Brand advertisers', 'More consumer brands advertise, and each spends a bit more per order'), 'ad_rate'],
+  [claim('retailer_site_ads', 'Ads on retailer sites', 'More retailers run Instacart’s ads on their own websites (Carrot Ads)'), 'ad_rate'],
+  // Costs: one claim behind each rate.
+  [claim('shopper_pay_flat', 'Shopper pay', 'Pay per order holds steady as batching more orders per trip offsets wage pressure'), 'cost_of_revenue_rate'],
+  [claim('hiring_flat', 'Headcount', 'Headcount stays about flat while GTV grows ~10%, so opex shrinks as a share of it'), 'opex_rate'],
+  [claim('smaller_grants', 'Equity grants', 'New stock grants keep shrinking as large post-IPO awards finish vesting'), 'sbc_rate'],
+  [claim('no_new_buildout', 'Capital spending', 'No new warehouses or big hardware roll-out, so D&A grows slower than revenue'), 'da_rate'],
 ]
 nodes.push(...assumptions.map(([node]) => node))
 const edges: Edge[] = assumptions.map(([node, to]) => ({ id: `why:${node.id}`, from: node.id, to }))
@@ -122,7 +123,7 @@ const tree: Tree = [
   ],
 ]
 
-const COLUMN = 230 // wide enough for the widest node
+const COLUMN = 280 // wide enough for the widest node (a claim is up to 260px)
 const ROW = 150
 // Revenue matters more than costs, so costs sit off to the right, apart from it.
 const COSTS_GAP = 2 * COLUMN
@@ -175,7 +176,7 @@ const noteSpecs: NoteSpec[] = [
     text: [
       'One year, 2027E, of the Instacart operating model spreadsheet (2023A–2025A actuals, 2026E–2031E projections), in whole dollars.',
       'Typed numbers are the inputs; nodes marked = are calculated. Try changing [[order_growth]] or [[take_rate_change]] and watch the change reach [[ebit]].',
-      'The bottom rows are the beliefs behind each judgement call, e.g. [[store_growth]] and [[shopper_growth]] behind [[order_growth]], and [[retailer_loss]] behind store growth. They don’t calculate anything: change one and ask whether the rate above it should change too.',
+      'The bottom rows are the claims behind each judgement call, e.g. [[store_growth]] and [[shopper_growth]] behind [[order_growth]], and [[regional_grocers]] behind store growth. They don’t calculate anything: change one and ask whether the rate above it should change too. [[note-order-growth]] and [[note-order-value]] show how they add up.',
       'Revenue comes from [[gtv]]: see [[note-growth]] and [[note-take-rate]]. For costs, see [[note-costs]].',
     ].join('\n'),
   },
@@ -187,8 +188,6 @@ const noteSpecs: NoteSpec[] = [
     at: { x: 450, y: 1200 },
     text: [
       '[[orders]] and [[aov]] each start from their 2026E value and grow by one year’s rate.',
-      'Order growth here comes from more stores on the app ([[regional_grocers]] joining, no [[retailer_loss]]) and more shoppers; order value from [[grocery_inflation]], held back by [[smaller_baskets]].',
-      'For comparison, actual orders grew 9.2% in 2024 and 15.2% in 2025.',
       'In the sheet, order growth slows from 8.6% (2027E) to 5% (2031E), while order value grows 1–1.5% a year.',
       'Together they make [[gtv]], which every revenue line and two of the cost lines scale with.',
       'Background: [gross merchandise volume](https://en.wikipedia.org/wiki/Gross_merchandise_volume).',
@@ -202,8 +201,33 @@ const noteSpecs: NoteSpec[] = [
     at: { x: 0, y: 900 },
     text: [
       'The share of [[gtv]] Instacart keeps as transaction revenue: 7.17% in 2026E, then 7.2% for every year after in the sheet.',
-      'Modelled as the 2026E rate plus a change in percentage points ([[take_rate_change]]), rather than a growth rate.',
+      'Modelled as the 2026E rate plus a change in percentage points ([[take_rate_change]]), rather than a growth rate. Higher [[fee_increase]] adds about 0.1pp and more [[membership_growth]] takes about 0.07pp back, for +0.03pp.',
       'Advertising is separate: [[ad_rate]] rises each year in the sheet, from 2.98% to 3.45%. See [retail media](https://en.wikipedia.org/wiki/Retail_media).',
+    ].join('\n'),
+  },
+  {
+    id: 'note-order-growth',
+    title: 'Where order growth comes from',
+    color: 'green',
+    attachment: onNode('order_growth', 'top-right'),
+    at: { x: layout.shopper_growth.x + COLUMN * 0.8, y: layout.shopper_growth.y },
+    text: [
+      'Orders grow when more stores are on the app and more people shop on it.',
+      '[[store_growth]]: Instacart partners with more than 2,200 retail banners, nearly 100,000 stores ([Instacart, FY2025 results, Feb 2026](https://company.instacart.com/pressreleases/instacart-announces-fourth-quarter-and-full-year-2025-financial-results)). [[regional_grocers]] adding ~6,000 is 6%, if [[retailer_loss]] holds.',
+      '[[shopper_growth]] adds 4%. The two don’t simply add to 10%: many new stores’ customers already use Instacart, so together they make about 8.6%.',
+      'For comparison, actual orders grew 9.2% in 2024 and 15.2% in 2025.',
+    ].join('\n'),
+  },
+  {
+    id: 'note-order-value',
+    title: 'Why order value grows only 1%',
+    color: 'yellow',
+    attachment: onNode('aov_growth', 'top-right'),
+    at: { x: layout.smaller_baskets.x + COLUMN * 0.6, y: layout.smaller_baskets.y + ROW },
+    text: [
+      '[[aov_growth]] = [[grocery_inflation]] minus the drag from [[smaller_baskets]]: 2.5% − 1.5% = 1%.',
+      'Inflation: the USDA expects food-at-home prices to rise 2.5% in 2026, below the 20-year average ([Grocery Dive, Feb 2026](https://www.grocerydive.com/news/food-at-home-prices-increase-2026-usda/813359/)). This assumes 2027 is similar.',
+      'Basket size: in 2025 order value fell 3.5% while orders grew 15%, as more small orders came in.',
     ].join('\n'),
   },
   {

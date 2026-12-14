@@ -1028,8 +1028,8 @@ textarea.editable-text__input {
 .start__option {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-height: 120px;
+  justify-content: center;
+  min-height: 80px;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1044,11 +1044,6 @@ textarea.editable-text__input {
 .start__option strong {
   font-size: 15px;
   font-weight: 600;
-}
-
-.start__option span {
-  color: var(--muted);
-  line-height: 1.4;
 }
 
 .start__option:hover:not(:disabled) {
@@ -1068,12 +1063,6 @@ textarea.editable-text__input {
   background: #fdeaea;
   font-size: 13px;
   line-height: 1.4;
-}
-
-.start__fine-print {
-  margin: 16px 0 0;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .start--summary section {
