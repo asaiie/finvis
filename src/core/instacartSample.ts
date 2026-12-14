@@ -53,11 +53,22 @@ const claim = (id: string, label: string, text: string): Node => ({ id, label, k
 const assumptions: [Node, string][] = [
   // Orders grow because more stores are on the app and more shoppers use it.
   [value('store_growth', 'Growth in stores serviced', 0.06, 'percent'), 'order_growth'],
-  [claim('regional_grocers', 'New retail partners', 'Regional and convenience chains add ~6,000 stores to the ~100,000 already on Instacart'), 'store_growth'],
+  [
+    claim(
+      'regional_grocers',
+      'New retail partners',
+      'Regional and convenience chains add ~6,000 stores to the nearly 100,000 already on Instacart ([Instacart, Feb 2026](https://company.instacart.com/pressreleases/instacart-announces-fourth-quarter-and-full-year-2025-financial-results))',
+    ),
+    'store_growth',
+  ],
   [claim('retailer_loss', 'Retailer churn', 'No top-10 grocer leaves for its own delivery or a rival app in 2027'), 'store_growth'],
   [value('shopper_growth', 'Growth in # of shoppers', 0.04, 'percent'), 'order_growth'],
   // Order value grows a little: prices rise, but more orders are small, quick top-ups.
   [value('grocery_inflation', 'Grocery inflation', 0.025, 'percent'), 'aov_growth'],
+  [
+    claim('usda_forecast', 'Food price outlook', 'USDA expects food-at-home prices to rise 2.5% in 2026; 2027 looks similar ([Grocery Dive, Feb 2026](https://www.grocerydive.com/news/food-at-home-prices-increase-2026-usda/813359/))'),
+    'grocery_inflation',
+  ],
   [claim('smaller_baskets', 'Basket size', 'Small top-up orders grow faster than big weekly shops, taking ~1.5pp off order value growth'), 'aov_growth'],
   // Take rate: higher fees push it up, more members on free delivery pull it down.
   [claim('fee_increase', 'Service fees', 'Service and delivery fees rise slightly, adding ~0.1pp to take rate'), 'take_rate_change'],
@@ -103,7 +114,7 @@ const tree: Tree = [
                     ],
                   ],
                 ],
-                ['aov', [['aov_2026'], ['aov_growth', [['grocery_inflation'], ['smaller_baskets']]]]],
+                ['aov', [['aov_2026'], ['aov_growth', [['grocery_inflation', [['usda_forecast']]], ['smaller_baskets']]]]],
               ],
             ],
           ],
@@ -213,7 +224,7 @@ const noteSpecs: NoteSpec[] = [
     at: { x: layout.shopper_growth.x + COLUMN * 0.8, y: layout.shopper_growth.y },
     text: [
       'Orders grow when more stores are on the app and more people shop on it.',
-      '[[store_growth]]: Instacart partners with more than 2,200 retail banners, nearly 100,000 stores ([Instacart, FY2025 results, Feb 2026](https://company.instacart.com/pressreleases/instacart-announces-fourth-quarter-and-full-year-2025-financial-results)). [[regional_grocers]] adding ~6,000 is 6%, if [[retailer_loss]] holds.',
+      '[[store_growth]]: [[regional_grocers]] adding ~6,000 to nearly 100,000 stores is 6%, if [[retailer_loss]] holds.',
       '[[shopper_growth]] adds 4%. The two don’t simply add to 10%: many new stores’ customers already use Instacart, so together they make about 8.6%.',
       'For comparison, actual orders grew 9.2% in 2024 and 15.2% in 2025.',
     ].join('\n'),
@@ -226,7 +237,7 @@ const noteSpecs: NoteSpec[] = [
     at: { x: layout.smaller_baskets.x + COLUMN * 0.6, y: layout.smaller_baskets.y + ROW },
     text: [
       '[[aov_growth]] = [[grocery_inflation]] minus the drag from [[smaller_baskets]]: 2.5% − 1.5% = 1%.',
-      'Inflation: the USDA expects food-at-home prices to rise 2.5% in 2026, below the 20-year average ([Grocery Dive, Feb 2026](https://www.grocerydive.com/news/food-at-home-prices-increase-2026-usda/813359/)). This assumes 2027 is similar.',
+      'Inflation follows the [[usda_forecast]] for 2026, assuming 2027 is similar.',
       'Basket size: in 2025 order value fell 3.5% while orders grew 15%, as more small orders came in.',
     ].join('\n'),
   },
