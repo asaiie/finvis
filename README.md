@@ -2,6 +2,11 @@
 
 financial visualizations
 
+## Try online
+
+The application is hosted on GitHub Pages at
+https://amitsai.com/finvis/.
+
 ## Running locally
 
 ### Requirements
@@ -32,8 +37,3 @@ Then open **http://localhost:5173/** in your browser.
 ```sh
 npm test
 ```
-
-## Deploying
-
-The application is hosted on GitHub Pages at
-https://amitsai.com/finvis/.
