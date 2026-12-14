@@ -1,12 +1,12 @@
 /**
  * The sample the app opens with: one year (2027E) of the "Instacart Operating Model" spreadsheet, whose
- * columns run 2026E–2031E. Orders, order value and take rate grow from their 2026E values; revenue
- * comes from GTV; the cost lines are the sheet's, each a share of GTV or of revenue.
+ * columns run from 2023A–2025A actuals to 2026E–2031E projections. Orders, order value and take rate
+ * grow from their 2026E values; revenue comes from GTV; the cost lines are the sheet's, each a share of
+ * GTV or of revenue.
  *
- * Figures are the sheet's, in whole dollars (the sheet is in $ millions). Its footnote: "2026E base year
- * calibrated to Morgan Stanley estimates (10/29/26)."
+ * Figures are the sheet's, in whole dollars (the sheet is in $ millions).
  */
-import type { Corner, Document, Node, Note, NoteAttachment, NoteColor, NumberUnit, Position, TextBlock } from './document'
+import type { Corner, Document, Edge, Node, Note, NoteAttachment, NoteColor, NumberUnit, Position, TextBlock } from './document'
 
 // ---------- nodes ----------
 
@@ -42,6 +42,37 @@ const nodes: Node[] = [
   value('aov_growth', 'Order value growth', 0.01, 'percent'),
 ]
 
+// ---------- assumptions ----------
+
+// The typed rates above are judgement calls. Under each one sit the beliefs that might lead someone to
+// it: what they expect to happen, not figures from the sheet. They don't feed a formula; a hand-drawn
+// arrow from each one says what it's behind, and changing one is a prompt to rethink the rate above it.
+const yesNo = (id: string, label: string, v: boolean): Node => ({ id, label, kind: 'toggle', value: v })
+
+const assumptions: [Node, string][] = [
+  // Orders grow because more stores are on the app and more shoppers use it.
+  [value('store_growth', 'Growth in stores serviced', 0.06, 'percent'), 'order_growth'],
+  [yesNo('regional_grocers', 'More regional grocers join?', true), 'store_growth'],
+  [yesNo('retailer_loss', 'Losing a major retailer?', false), 'store_growth'],
+  [value('shopper_growth', 'Growth in # of shoppers', 0.04, 'percent'), 'order_growth'],
+  // Order value grows a little: prices rise, but more orders are small, quick top-ups.
+  [value('grocery_inflation', 'Grocery inflation', 0.025, 'percent'), 'aov_growth'],
+  [yesNo('smaller_baskets', 'More small, quick orders?', true), 'aov_growth'],
+  // Take rate: higher fees push it up, more members on free delivery pull it down.
+  [yesNo('fee_increase', 'Raising service fees?', true), 'take_rate_change'],
+  [yesNo('membership_growth', 'More Instacart+ members?', true), 'take_rate_change'],
+  // Ads: more brands buying, and ads on retailers' own sites.
+  [yesNo('more_advertisers', 'More brands advertising?', true), 'ad_rate'],
+  [yesNo('retailer_site_ads', 'Ads on retailers’ own sites?', true), 'ad_rate'],
+  // Costs: one belief behind each rate.
+  [yesNo('shopper_pay_flat', 'Shopper pay holds steady?', true), 'cost_of_revenue_rate'],
+  [yesNo('hiring_flat', 'Headcount stays flat?', true), 'opex_rate'],
+  [yesNo('smaller_grants', 'Smaller equity grants?', true), 'sbc_rate'],
+  [yesNo('no_new_buildout', 'No big new build-out?', true), 'da_rate'],
+]
+nodes.push(...assumptions.map(([node]) => node))
+const edges: Edge[] = assumptions.map(([node, to]) => ({ id: `why:${node.id}`, from: node.id, to }))
+
 // ---------- layout: a tree ----------
 
 // Drawn as a tree from EBIT down: each node centred over its inputs, one row per level. The model isn't
@@ -57,26 +88,35 @@ const tree: Tree = [
         [
           'transaction_revenue',
           [
-            ['take_rate', [['take_rate_2026'], ['take_rate_change']]],
+            ['take_rate', [['take_rate_2026'], ['take_rate_change', [['fee_increase'], ['membership_growth']]]]],
             [
               'gtv',
               [
-                ['orders', [['orders_2026'], ['order_growth']]],
-                ['aov', [['aov_2026'], ['aov_growth']]],
+                [
+                  'orders',
+                  [
+                    ['orders_2026'],
+                    [
+                      'order_growth',
+                      [['store_growth', [['regional_grocers'], ['retailer_loss']]], ['shopper_growth']],
+                    ],
+                  ],
+                ],
+                ['aov', [['aov_2026'], ['aov_growth', [['grocery_inflation'], ['smaller_baskets']]]]],
               ],
             ],
           ],
         ],
-        ['ads_revenue', [['ad_rate']]],
+        ['ads_revenue', [['ad_rate', [['more_advertisers'], ['retailer_site_ads']]]]],
       ],
     ],
     [
       'total_costs',
       [
-        ['cost_of_revenue', [['cost_of_revenue_rate']]],
-        ['opex', [['opex_rate']]],
-        ['sbc', [['sbc_rate']]],
-        ['d_and_a', [['da_rate']]],
+        ['cost_of_revenue', [['cost_of_revenue_rate', [['shopper_pay_flat']]]]],
+        ['opex', [['opex_rate', [['hiring_flat']]]]],
+        ['sbc', [['sbc_rate', [['smaller_grants']]]]],
+        ['d_and_a', [['da_rate', [['no_new_buildout']]]]],
       ],
     ],
   ],
@@ -84,22 +124,28 @@ const tree: Tree = [
 
 const COLUMN = 230 // wide enough for the widest node
 const ROW = 150
+// Revenue matters more than costs, so costs sit off to the right, apart from it.
+const COSTS_GAP = 2 * COLUMN
 
-/** Positions for a tree: leaves side by side in order, each parent centred over its children. */
-function layOut(root: Tree): Record<string, Position> {
+/**
+ * Positions for a tree: leaves side by side in order, each parent centred over its children. The
+ * subtree under `gapBefore` starts `gap` further right.
+ */
+function layOut(root: Tree, gapBefore: string, gap: number): Record<string, Position> {
   const at: Record<string, Position> = {}
   let nextLeaf = 0
-  const place = ([id, children = []]: Tree, depth: number): number => {
-    const xs = children.map((child) => place(child, depth + 1))
-    const x = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : nextLeaf++ * COLUMN
+  const place = ([id, children = []]: Tree, depth: number, shift: number): number => {
+    if (id === gapBefore) shift += gap
+    const xs = children.map((child) => place(child, depth + 1, shift))
+    const x = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : nextLeaf++ * COLUMN + shift
     at[id] = { x, y: depth * ROW }
     return x
   }
-  place(root, 0)
+  place(root, 0, 0)
   return at
 }
 
-const layout = layOut(tree)
+const layout = layOut(tree, 'total_costs', COSTS_GAP)
 // The margin sits beside EBIT, on the top row.
 layout.operating_margin = { x: layout.ebit.x + COLUMN * 1.5, y: 0 }
 
@@ -127,10 +173,10 @@ const noteSpecs: NoteSpec[] = [
     at: { x: -560, y: 0 },
     expanded: true,
     text: [
-      'One year, 2027E, of the Instacart operating model spreadsheet (2026E–2031E), in whole dollars.',
-      'Typed numbers are the assumptions; nodes marked = are calculated. Try changing [[order_growth]] or [[take_rate_change]] and watch the change reach [[ebit]].',
+      'One year, 2027E, of the Instacart operating model spreadsheet (2023A–2025A actuals, 2026E–2031E projections), in whole dollars.',
+      'Typed numbers are the inputs; nodes marked = are calculated. Try changing [[order_growth]] or [[take_rate_change]] and watch the change reach [[ebit]].',
+      'The bottom rows are the beliefs behind each judgement call, e.g. [[store_growth]] and [[shopper_growth]] behind [[order_growth]], and [[retailer_loss]] behind store growth. They don’t calculate anything: change one and ask whether the rate above it should change too.',
       'Revenue comes from [[gtv]]: see [[note-growth]] and [[note-take-rate]]. For costs, see [[note-costs]].',
-      'The sheet’s footnote: 2026E base year calibrated to Morgan Stanley estimates (10/29/26).',
     ].join('\n'),
   },
   {
@@ -138,9 +184,11 @@ const noteSpecs: NoteSpec[] = [
     title: 'Growing from 2026E',
     color: 'green',
     attachment: onNode('orders', 'top-left'),
-    at: { x: 460, y: 900 },
+    at: { x: 450, y: 1200 },
     text: [
       '[[orders]] and [[aov]] each start from their 2026E value and grow by one year’s rate.',
+      'Order growth here comes from more stores on the app ([[regional_grocers]] joining, no [[retailer_loss]]) and more shoppers; order value from [[grocery_inflation]], held back by [[smaller_baskets]].',
+      'For comparison, actual orders grew 9.2% in 2024 and 15.2% in 2025.',
       'In the sheet, order growth slows from 8.6% (2027E) to 5% (2031E), while order value grows 1–1.5% a year.',
       'Together they make [[gtv]], which every revenue line and two of the cost lines scale with.',
       'Background: [gross merchandise volume](https://en.wikipedia.org/wiki/Gross_merchandise_volume).',
@@ -163,7 +211,7 @@ const noteSpecs: NoteSpec[] = [
     title: 'What the costs scale with',
     color: 'pink',
     attachment: onNode('total_costs', 'top-right'),
-    at: { x: 2600, y: 150 },
+    at: { x: layout.da_rate.x + COLUMN * 1.2, y: 150 },
     text: [
       'The sheet’s four cost lines:',
       '• [[cost_of_revenue]] and [[opex]] are shares of [[gtv]], so they grow with orders and order value.',
@@ -198,7 +246,7 @@ export function instacartDocument(): Document {
     }
   })
   return {
-    model: { nodes: Object.fromEntries(nodes.map((n) => [n.id, n])), edges: {} },
+    model: { nodes: Object.fromEntries(nodes.map((n) => [n.id, n])), edges: Object.fromEntries(edges.map((e) => [e.id, e])) },
     layout: { ...layout },
     notes,
     texts: Object.fromEntries(texts.map((t) => [t.id, t])),

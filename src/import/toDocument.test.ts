@@ -22,7 +22,7 @@ describe('importing the Instacart operating model', () => {
 
   it('uses the latest year', () => {
     expect(summary.column).toBe('2031E')
-    expect(summary.sheet).toBe('Projections')
+    expect(summary.sheet).toBe('Operating Model')
   })
 
   it("carries over every same-year formula, and calculates what Excel did", () => {
@@ -57,15 +57,14 @@ describe('importing the Instacart operating model', () => {
     expect(shown('Operating margin %')).toBe('25.45%')
   })
 
-  it('makes the title, subtitle, section headings and footnote text blocks', () => {
+  it('makes the title, subtitle and section headings text blocks', () => {
     expect(Object.values(doc.texts).map((t) => t.text)).toEqual([
       'Instacart Operating Model',
       '($ in millions, except per-order data)',
       'Revenue',
       'Costs',
-      'Blue = input; black = formula. 2026E base year calibrated to Morgan Stanley estimates (10/29/26).',
     ])
-    expect(summary.texts).toBe(5)
+    expect(summary.texts).toBe(4)
   })
 
   it('lays out results above what drives them', () => {

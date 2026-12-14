@@ -50,6 +50,24 @@ describe('the Instacart sample', () => {
     expect(new Set(spots).size).toBe(spots.length)
   })
 
+  it('backs each typed rate with assumptions, which point at it but feed no formula', () => {
+    const judged = ['order_growth', 'aov_growth', 'take_rate_change', 'ad_rate', 'cost_of_revenue_rate', 'opex_rate', 'sbc_rate', 'da_rate']
+    const edges = Object.values(doc.model.edges)
+    for (const id of judged) expect(edges.some((e) => e.to === id), id).toBe(true)
+    for (const e of edges) {
+      expect(doc.model.nodes[e.from], e.id).toBeDefined()
+      expect(doc.model.nodes[e.to], e.id).toBeDefined()
+      expect(modelEdge(doc, e.id)?.kind, e.id).toBe('informational')
+    }
+  })
+
+  it('keeps costs to the right of everything under revenue, with a gap', () => {
+    const under = (root: string): string[] => [root, ...Object.values(doc.model.edges).filter((e) => e.to === root).flatMap((e) => under(e.from))]
+    const revenueRight = Math.max(...['total_revenue', 'take_rate_2026', 'more_advertisers', 'retailer_site_ads', 'ad_rate'].map((id) => doc.layout[id].x))
+    const costsLeft = Math.min(...['total_costs', 'cost_of_revenue', 'cost_of_revenue_rate', ...under('cost_of_revenue_rate')].map((id) => doc.layout[id].x))
+    expect(costsLeft - revenueRight).toBeGreaterThan(400)
+  })
+
   it('links and attaches only to things that exist, and numbers its notes 1, 2, 3…', () => {
     const ids = new Set([...Object.keys(doc.model.nodes), ...Object.keys(doc.notes)])
     const texts = [...Object.values(doc.notes).map((n) => n.text), ...Object.values(doc.texts).map((t) => t.text)]
