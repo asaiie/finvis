@@ -10,6 +10,8 @@ const SCALES = [
 const plainFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 })
 const centsFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })
 const wholeFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+/** Every digit the number has, so saving an edit unchanged gives back exactly the same value. */
+const fullFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 20 })
 
 /**
  * Reads what the user typed into a number node:
@@ -91,12 +93,16 @@ export function formatNumber(value: number, unit: NumberUnit | undefined): strin
   return `${sign}$${full}`
 }
 
-/** What the input starts with when editing: the full amount with commas, and its "$" or "%" so saving it unchanged keeps the unit. */
+/**
+ * What the input starts with when editing: the full amount with commas, and its "$" or "%" so saving it unchanged keeps the unit.
+ * Unlike what the node shows, nothing is rounded away: saving it unchanged must give back exactly the same value.
+ */
 export function editableNumber(value: number | null, unit: NumberUnit | undefined): string {
   if (value === null) return ''
-  if (unit === 'percent') return percentString(value)
+  // parseNumber keeps fractions to 12 decimals, so a percentage needs 10; rounding there only removes floating-point error.
+  if (unit === 'percent') return `${fullFormat.format(Math.round(value * 100 * 1e10) / 1e10)}%`
   const sign = value < 0 ? '-' : ''
-  return unit === 'dollar' ? `${sign}$${plainFormat.format(Math.abs(value))}` : plainFormat.format(value)
+  return unit === 'dollar' ? `${sign}$${fullFormat.format(Math.abs(value))}` : fullFormat.format(value)
 }
 
 const compactFormat = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 })

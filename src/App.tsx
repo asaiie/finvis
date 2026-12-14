@@ -42,6 +42,7 @@ import { attachmentTargetId, findAttachment, MINIMIZED_NOTE_SIZE } from './canva
 import { Sidebar } from './Sidebar'
 import { addItem, draggedKind } from './addItem'
 import { JumpContext } from './links/jump'
+import { useNotesOnScreen } from './canvas/notesOnScreen'
 
 const nodeTypes = { model: ModelNode, minimizedNote: MinimizedNoteNode, expandedNote: ExpandedNoteNode, text: TextNode }
 const edgeTypes = { formula: Edge, informational: Edge, dotted: Edge }
@@ -78,6 +79,7 @@ export default function App() {
 function Canvas() {
   const doc = useDocument((s) => s.doc)
   const { screenToFlowPosition, setCenter, getZoom, getInternalNode } = useReactFlow()
+  const notesOnScreen = useNotesOnScreen()
 
   const [sizes, setSizes] = useState<UiState['sizes']>({})
   const [dragPositions, setDragPositions] = useState<UiState['dragPositions']>({})
@@ -215,17 +217,12 @@ function Canvas() {
       }
       for (const e of edgesToDelete) if (e.type === 'informational') deletion.edges.push(e.id)
 
-      const onScreen: Record<string, Position> = {}
-      for (const id of Object.keys(latest.current.doc.notes)) {
-        const internal = getInternalNode(id)
-        if (internal) onScreen[id] = internal.internals.positionAbsolute
-      }
-      dispatch(deleteItems, deletion, onScreen)
+      dispatch(deleteItems, deletion, notesOnScreen())
       setSelectedNodes(new Set())
       setSelectedEdges(new Set())
       return false
     },
-    [getInternalNode],
+    [notesOnScreen],
   )
 
   const onConnect = useCallback((c: Connection) => dispatch(connect, `edge-${crypto.randomUUID()}`, c.source, c.target), [])

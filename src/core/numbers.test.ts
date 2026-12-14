@@ -66,6 +66,23 @@ describe('percentages', () => {
   })
 })
 
+describe('editing a number and saving it unchanged', () => {
+  it.each([
+    ['12.3456789%', undefined],
+    ['7%', undefined],
+    ['-0.0000123%', undefined],
+    ['1.23456789', undefined],
+    ['0.1234567891', undefined],
+    ['$12.3456789', undefined],
+    ['$3.2B', undefined],
+    ['-$1,234,567.891', undefined],
+  ] as const)('keeps %s exactly', (typed, unit) => {
+    const first = parseNumber(typed, unit)!
+    const again = parseNumber(editableNumber(first.value, first.unit), first.unit)!
+    expect(again).toEqual(first)
+  })
+})
+
 describe('formatChange', () => {
   it('is short, rounded and signed', () => {
     expect(formatChange(1e8, 'dollar')).toBe('+$100M')

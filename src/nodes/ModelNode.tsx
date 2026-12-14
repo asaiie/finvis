@@ -11,6 +11,7 @@ import { useRipple } from '../canvas/rippleStore'
 import { isFormula, NUMBER_COMMA_ERROR } from '../core/formula/parse'
 import { linkTargets, toEditable } from '../links/links'
 import type { ModelNodeType } from '../canvas/toFlow'
+import { useNotesOnScreen } from '../canvas/notesOnScreen'
 
 const KINDS: { kind: NodeKind; label: string }[] = [
   { kind: 'number', label: 'Number' },
@@ -46,6 +47,7 @@ type NumberNode = Extract<Node, { kind: 'number' }>
  */
 function NumberValue({ node: v }: { node: NumberNode }) {
   const formula = v.formula
+  const notesOnScreen = useNotesOnScreen()
   const result = useDocument((s) => (formula === undefined ? undefined : computeValues(s.doc)[v.id]))
   // The formula with node names, and the error in words (both follow renames).
   const readable = useDocument((s) => (formula === undefined ? undefined : toEditable(formula, linkTargets(s.doc, { nodesOnly: true })).text))
@@ -88,11 +90,11 @@ function NumberValue({ node: v }: { node: NumberNode }) {
       }}
       onCommit={(text) => {
         if (isFormula(text)) {
-          dispatch(setFormula, v.id, text.trim())
+          dispatch(setFormula, v.id, text.trim(), notesOnScreen())
           return
         }
         const parsed = parseNumber(text, v.unit)
-        if (parsed) dispatch(setNumber, v.id, parsed.value, parsed.unit)
+        if (parsed) dispatch(setNumber, v.id, parsed.value, parsed.unit, notesOnScreen())
       }}
     />
   )

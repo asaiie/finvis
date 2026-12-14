@@ -14,7 +14,7 @@ import type {
   NodeKind,
   NodeValue,
 } from './document'
-import { createsCycle, formulaCreatesCycle, modelEdges } from './graph'
+import { createsCycle, formulaCreatesCycle, modelEdge, modelEdges } from './graph'
 
 // ---------- helpers ----------
 
@@ -51,6 +51,29 @@ function renumberNotes(notes: Record<string, Note>): Record<string, Note> {
   return next
 }
 
+/**
+ * After an edit that changes which arrows are drawn (a formula changing), keeps notes on arrows that went away:
+ * - If another arrow now goes between the same two nodes the same way, the note moves onto it, at the same spot
+ *   along it. A formula arrow takes over a hand-drawn one it duplicates (and hands it back when the formula
+ *   stops using that input), so the note stays put.
+ * - Otherwise it's freed where it was on screen (`notePositions`, from the canvas; its last free spot if missing).
+ */
+function keepEdgeNotes(before: Document, after: Document, notePositions: Record<string, Position>): Document {
+  if (after === before || after.model === before.model) return after
+  let notes: Record<string, Note> | undefined
+  for (const n of Object.values(after.notes)) {
+    const a = n.attachment
+    if (a.kind !== 'edge' || modelEdge(after, a.edgeId)) continue
+    const old = modelEdge(before, a.edgeId)
+    const replacement = old && modelEdges(after).find((e) => e.from === old.from && e.to === old.to)
+    notes ??= { ...after.notes }
+    notes[n.id] = replacement
+      ? { ...n, attachment: { ...a, edgeId: replacement.id } }
+      : { ...n, attachment: { kind: 'free' }, position: notePositions[n.id] ?? n.position }
+  }
+  return notes ? { ...after, notes } : after
+}
+
 // ---------- nodes ----------
 
 export function addNode(doc: Document, id: string, position: Position): Document {
@@ -78,21 +101,36 @@ export function chooseKind(doc: Document, id: string, kind: NodeKind): Document 
   return withNode(doc, id, (v) => (v.kind !== null ? v : { id: v.id, label: v.label, ...emptyValue(kind) }))
 }
 
-export function setNumber(doc: Document, id: string, value: number | null, unit: NumberUnit | undefined): Document {
-  return withNode(doc, id, (v) => {
+/**
+ * Types a number into a number node, replacing its formula if it had one.
+ * Notes on that formula's arrows are freed at `notePositions` (see keepEdgeNotes).
+ */
+export function setNumber(
+  doc: Document,
+  id: string,
+  value: number | null,
+  unit: NumberUnit | undefined,
+  notePositions: Record<string, Position> = {},
+): Document {
+  const next = withNode(doc, id, (v) => {
     if (v.kind !== 'number' || (v.value === value && v.unit === unit && v.formula === undefined)) return v
     const next: Node = { id: v.id, label: v.label, kind: 'number', value }
     return unit ? { ...next, unit } : next
   })
+  return keepEdgeNotes(doc, next, notePositions)
 }
 
 /**
  * Makes a number node calculated: `formula` is its text with node ids, e.g. "=[[revenue]] - [[costs]]".
  * Kept even if it has a mistake, but refused if it would close a loop (the canvas stays a DAG).
+ * Notes on arrows the new formula no longer draws are kept (see keepEdgeNotes).
  */
-export function setFormula(doc: Document, id: string, formula: string): Document {
+export function setFormula(doc: Document, id: string, formula: string, notePositions: Record<string, Position> = {}): Document {
   if (formulaCreatesCycle(doc, id, formula)) return doc
-  return withNode(doc, id, (v) => (v.kind !== 'number' || v.formula === formula ? v : { id: v.id, label: v.label, kind: 'number', value: null, formula }))
+  const next = withNode(doc, id, (v) =>
+    v.kind !== 'number' || v.formula === formula ? v : { id: v.id, label: v.label, kind: 'number', value: null, formula },
+  )
+  return keepEdgeNotes(doc, next, notePositions)
 }
 
 export function setToggle(doc: Document, id: string, value: boolean | null): Document {

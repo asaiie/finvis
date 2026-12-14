@@ -204,6 +204,48 @@ describe('deleteItems', () => {
   })
 })
 
+describe('notes on arrows when a formula changes', () => {
+  /** Three number nodes, no arrows yet. */
+  function numbers(): Document {
+    let doc = emptyDocument()
+    for (const id of ['profit', 'revenue', 'costs']) {
+      doc = addNode(doc, id, at(0, 0))
+      doc = chooseKind(doc, id, 'number')
+    }
+    return doc
+  }
+  const onEdge = (edgeId: string) => ({ kind: 'edge' as const, edgeId, t: 0.3 })
+
+  it("frees a note on an arrow the new formula doesn't draw, where it was on screen", () => {
+    let doc = setFormula(numbers(), 'profit', '=[[revenue]] - [[costs]]')
+    doc = addNote(doc, 'n', at(1, 1), at(0, 0), onEdge('formula:revenue->profit'))
+    const changed = setFormula(doc, 'profit', '=[[costs]] * 2', { n: at(40, 50) })
+    expect(changed.notes.n.attachment).toEqual({ kind: 'free' })
+    expect(changed.notes.n.position).toEqual(at(40, 50))
+  })
+
+  it('frees notes on the arrows of a formula replaced by a typed-in number', () => {
+    let doc = setFormula(numbers(), 'profit', '=[[revenue]]')
+    doc = addNote(doc, 'n', at(1, 1), at(0, 0), onEdge('formula:revenue->profit'))
+    expect(setNumber(doc, 'profit', 5, undefined).notes.n).toMatchObject({ attachment: { kind: 'free' }, position: at(1, 1) })
+  })
+
+  it('leaves notes on arrows the formula still draws', () => {
+    let doc = setFormula(numbers(), 'profit', '=[[revenue]] - [[costs]]')
+    doc = addNote(doc, 'n', at(1, 1), at(0, 0), onEdge('formula:revenue->profit'))
+    expect(setFormula(doc, 'profit', '=[[revenue]] + [[costs]]').notes).toBe(doc.notes)
+  })
+
+  it('moves a note from a hand-drawn arrow onto the formula arrow that takes its place, and back', () => {
+    let doc = connect(numbers(), 'hand', 'revenue', 'profit')
+    doc = addNote(doc, 'n', at(1, 1), at(0, 0), onEdge('hand'))
+    doc = setFormula(doc, 'profit', '=[[revenue]] * 2')
+    expect(doc.notes.n.attachment).toEqual(onEdge('formula:revenue->profit'))
+    doc = setFormula(doc, 'profit', '=[[costs]] * 2')
+    expect(doc.notes.n.attachment).toEqual(onEdge('hand'))
+  })
+})
+
 describe('sampleDocument', () => {
   it('is internally consistent', () => {
     const doc = sampleDocument()
