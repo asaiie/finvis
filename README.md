@@ -35,14 +35,8 @@ npm test
 
 ## Deploying
 
-Every push to `main` builds the site and publishes it to GitHub Pages
-(`.github/workflows/deploy.yml`), at https://asaiie.github.io/finvis/.
+The application is hosted on GitHub Pages at
+https://asaiie.github.io/finvis/.
 
-One-time setup: on GitHub, go to **Settings → Pages** and set **Source** to **GitHub Actions**.
-
-To check a production build locally under the same subpath:
-
-```sh
-BASE_PATH=/finvis/ npm run build
-npx vite preview --base /finvis/
-```
+Every push to `main` automatically builds and deploys
+the application through GitHub Actions.
