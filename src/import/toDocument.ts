@@ -2,7 +2,7 @@
  * An operating model in a spreadsheet → a finvis document.
  *
  * The sheet is read as a table: line items down the side, years across the top. Each line item becomes a
- * number node with the latest year's value, and its Excel formula, when finvis can express it, becomes the
+ * number node with the first projected year's value, and its Excel formula, when finvis can express it, becomes the
  * node's formula, so the arrows are the model's real structure. Titles, section headings and footnotes
  * become text blocks. Everything is laid out as a tree: results at the top, what drives them below.
  *
@@ -14,8 +14,9 @@ import { emptyDocument } from '../core/document'
 import { computeValues } from '../core/engine'
 import { formulaCreatesCycle, modelEdges } from '../core/graph'
 import { parseFormula } from '../core/formula/parse'
-import { formatCalculated, formatNumber } from '../core/numbers'
-import dagre from '@dagrejs/dagre'
+import { formatCalculated } from '../core/numbers'
+import { DESCRIBES_ANOTHER } from '../core/tree'
+import { layOut, NODE_HEIGHT } from './layout'
 import { columnName, ImportError, parseAddress, readXlsx, type Cell, type Sheet, type Workbook } from './xlsx'
 
 /** More line items than this and the canvas stops being readable: the import is refused. */
@@ -23,7 +24,7 @@ export const MAX_NODES = 50
 
 export type ImportSummary = {
   sheet: string
-  /** The column the values come from, as its header says ("2031E"), or its letter if it has none. */
+  /** The column the values come from, as its header says ("2026E"), or its letter if it has none. */
   column: string
   formulas: number
   inputs: number
@@ -58,13 +59,16 @@ const text = (cell: Cell | undefined): string | undefined =>
   typeof cell?.value === 'string' && cell.value.trim() ? cell.value.trim().replace(/\s+/g, ' ') : undefined
 const hasNumber = (cell: Cell | undefined) => typeof cell?.value === 'number' || cell?.formula !== undefined
 
-/** A year heading: 2031, 2031E, FY2031, FY31A, '31… → its year, for finding the latest. */
+/** A year heading: 2031, 2031E, FY2031, FY31A, '31… → its year. */
 function yearOf(cell: Cell | undefined): number | undefined {
   if (typeof cell?.value === 'number') return Number.isInteger(cell.value) && cell.value >= 1900 && cell.value <= 2200 ? cell.value : undefined
   const m = /^(?:FY|CY)?\s*'?(\d{4}|\d{2})\s*[AEFPB]?$/i.exec(text(cell) ?? '')
   if (!m) return undefined
   return m[1].length === 2 ? 2000 + Number(m[1]) : Number(m[1])
 }
+
+/** A year heading marked as not yet happened: 2026E (estimate), F (forecast), P (projection) or B (budget). Not 2025A (actual). */
+const isProjected = (cell: Cell | undefined) => yearOf(cell) !== undefined && /[EFPB]$/i.test(text(cell) ?? '')
 
 /** "$ in millions", "($mm)", "in $ thousands", "$000s"… → dollars, and what to multiply by. */
 export function scaleFrom(s: string): Scale | undefined {
@@ -111,13 +115,16 @@ export function workbookToDocument(workbook: Workbook): Imported {
     if (years.size >= 2 && years.size > (header?.years.size ?? 0)) header = { row: r, years }
   }
 
-  // The value columns, and the one to use: the latest year (rightmost if two say the same year), else the rightmost with numbers.
+  // The value columns, and the one to use: the first projected year, or the latest year if none is marked as
+  // projected (rightmost if two say the same year). With no years, the rightmost column with numbers.
   let valueCols: number[]
   let col: number
   if (header) {
     valueCols = [...header.years.keys()]
-    const latest = Math.max(...header.years.values())
-    col = Math.max(...valueCols.filter((c) => header!.years.get(c) === latest))
+    const { row, years } = header
+    const projected = valueCols.filter((c) => isProjected(cell(row, c)))
+    const year = projected.length ? Math.min(...projected.map((c) => years.get(c)!)) : Math.max(...years.values())
+    col = Math.max(...(projected.length ? projected : valueCols).filter((c) => years.get(c) === year))
   } else {
     const withNumbers = new Set<number>()
     for (const r of rowNumbers) for (const [c, x] of sheet.rows.get(r)!) if (typeof x.value === 'number' || x.formula) withNumbers.add(c)
@@ -238,13 +245,13 @@ export function workbookToDocument(workbook: Workbook): Imported {
   // ---------- rows that describe the line above ----------
 
   // A line item that neither feeds nor uses anything, but describes the one above it (its growth, margin, rate…),
-  // gets a hand-drawn arrow to it: a relationship without a calculation. It's then placed beside it.
+  // gets a hand-drawn arrow to it: a relationship without a calculation. It's then placed under it.
   const inFormulas = new Set(modelEdges(doc).flatMap((e) => [e.from, e.to]))
   const edges: Document['model']['edges'] = {}
   for (const r of itemRows) {
     const row = rows.get(r)!
-    if (inFormulas.has(row.id) || !DESCRIBES_ABOVE.test(row.label)) continue
-    const above = [...itemRows].reverse().find((a) => a < r && !DESCRIBES_ABOVE.test(rows.get(a)!.label))
+    if (inFormulas.has(row.id) || !DESCRIBES_ANOTHER.test(row.label)) continue
+    const above = [...itemRows].reverse().find((a) => a < r && !DESCRIBES_ANOTHER.test(rows.get(a)!.label))
     if (above === undefined) continue
     const id = `edge-row-${r}`
     edges[id] = { id, from: row.id, to: rows.get(above)!.id }
@@ -390,86 +397,6 @@ export function translateFormula(excel: string, col: number, rows: Map<number, R
     previous = t
   }
   return { formula: out }
-}
-
-// ---------- layout ----------
-
-const NODE_HEIGHT = 62
-const LOOSE_PER_ROW = 5
-
-/** A line item that describes the one above it rather than being a line of its own: "Growth %", "Margin", "YoY change"… */
-const DESCRIBES_ABOVE = /growth|%|\byoy\b|y\/y|change|margin|\brate\b/i
-
-/** Roughly how wide a node is drawn: at least 160px, wider for a long name or value. */
-function sizeOf(n: Node, shown: string): { width: number; height: number } {
-  const label = Math.round(n.label.length * 6.6) + 30
-  const value = Math.round(shown.length * 9.5) + 50 // and the "=" badge
-  return { width: Math.max(160, label, value), height: NODE_HEIGHT }
-}
-
-/**
- * A layered tree (dagre), results at the top and what drives them below, placed to keep arrows short,
- * uncrossed and clear of other nodes. Each section's line items are kept together as a group (its top-left
- * corner is returned, for the heading). Line items connected to nothing go in rows under it.
- */
-function layOut(
-  doc: Document,
-  ids: string[],
-  sectionOf: Map<string, number>,
-): { positions: Record<string, Position>; groups: Map<number, Position> } {
-  const computed = computeValues(doc)
-  const size = new Map(
-    ids.map((id) => {
-      const n = doc.model.nodes[id]
-      const r = computed[id]
-      const shown = r?.ok ? formatCalculated(r.value, r.unit) : n.kind === 'number' && n.value !== null ? formatNumber(n.value, n.unit) : ''
-      return [id, sizeOf(n, shown)]
-    }),
-  )
-  const edges = modelEdges(doc).filter((e) => size.has(e.from) && size.has(e.to))
-  const linked = new Set(edges.flatMap((e) => [e.from, e.to]))
-
-  const g = new dagre.graphlib.Graph({ compound: true })
-  g.setGraph({ rankdir: 'BT', nodesep: 40, ranksep: 90, edgesep: 20 })
-  g.setDefaultEdgeLabel(() => ({}))
-  for (const id of ids) {
-    if (!linked.has(id)) continue
-    g.setNode(id, { ...size.get(id)! })
-    const section = sectionOf.get(id)
-    if (section === undefined) continue
-    if (!g.hasNode(`section-${section}`)) g.setNode(`section-${section}`, {})
-    g.setParent(id, `section-${section}`)
-  }
-  for (const e of edges) g.setEdge(e.from, e.to)
-  dagre.layout(g)
-
-  const positions: Record<string, Position> = {}
-  const groups = new Map<number, Position>()
-  let bottom = 0
-  let left = 0
-  for (const key of g.nodes()) {
-    const { x, y, width, height } = g.node(key)
-    const topLeft = { x: Math.round(x - width / 2), y: Math.round(y - height / 2) }
-    if (key.startsWith('section-')) {
-      groups.set(Number(key.slice('section-'.length)), topLeft)
-      continue
-    }
-    positions[key] = topLeft
-    bottom = Math.max(bottom, y + height / 2)
-    left = Math.min(left, x - width / 2)
-  }
-
-  // The loose ones, in sheet order, in rows under the tree.
-  const loose = ids.filter((id) => !linked.has(id))
-  for (let i = 0; i < loose.length; i += LOOSE_PER_ROW) {
-    let x = left
-    const y = Math.round(bottom + 90 + (i / LOOSE_PER_ROW) * (NODE_HEIGHT + 30))
-    for (const id of loose.slice(i, i + LOOSE_PER_ROW)) {
-      positions[id] = { x: Math.round(x), y }
-      x += size.get(id)!.width + 40
-    }
-  }
-  return { positions, groups }
 }
 
 function boundsOf(layout: Record<string, Position>) {

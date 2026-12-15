@@ -29,7 +29,7 @@ export function StartScreen({ closable, onClose }: { closable: boolean; onClose:
   const { fitView } = useReactFlow()
 
   // Once the new canvas has been drawn (and its nodes measured), show all of it.
-  const fitSoon = () => requestAnimationFrame(() => requestAnimationFrame(() => fitView({ maxZoom: 1, padding: 0.1 })))
+  const fitSoon = () => requestAnimationFrame(() => requestAnimationFrame(() => fitView({ maxZoom: 1, padding: '5%' })))
 
   useEffect(() => {
     if (!closable) return

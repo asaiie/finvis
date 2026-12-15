@@ -6,6 +6,7 @@ import {
   BackgroundVariant,
   Controls,
   ControlButton,
+  Panel,
   type Connection,
   type Edge as RFEdge,
   type IsValidConnection,
@@ -15,7 +16,7 @@ import {
   type OnNodesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { ModelNode } from './nodes/ModelNode'
 import { MinimizedNoteNode } from './nodes/MinimizedNoteNode'
 import { ExpandedNoteNode } from './nodes/ExpandedNoteNode'
@@ -41,6 +42,7 @@ import {
 } from './canvas/toFlow'
 import { attachmentTargetId, findAttachment, MINIMIZED_NOTE_SIZE } from './canvas/noteLayout'
 import { Sidebar } from './Sidebar'
+import { OutlinePanel } from './OutlinePanel'
 import { addItem, draggedKind } from './addItem'
 import { JumpContext } from './links/jump'
 import { useNotesOnScreen } from './canvas/notesOnScreen'
@@ -68,20 +70,21 @@ export default function App() {
     <ReactFlowProvider>
       <div className="app">
         <Sidebar canvasRef={canvasRef} onNew={() => setStart('new')} />
-        <div ref={canvasRef} className="canvas">
-          <Canvas />
-        </div>
+        <Canvas canvasRef={canvasRef} />
       </div>
       {start && <StartScreen closable={start === 'new'} onClose={closeStart} />}
     </ReactFlowProvider>
   )
 }
 
+/** Narrower than this, the outline starts closed to leave room for the canvas. */
+const ROOM_FOR_OUTLINE = 1000
+
 /**
- * The canvas. It draws the document (from the store) and turns what the user does into actions.
+ * The canvas, and the outline beside it (which shares its selection and links). It draws the document (from the store) and turns what the user does into actions.
  * It also keeps what the document doesn't: measured sizes, positions mid-drag, selection, highlights.
  */
-function Canvas() {
+function Canvas({ canvasRef }: { canvasRef: RefObject<HTMLDivElement | null> }) {
   const doc = useDocument((s) => s.doc)
   const { screenToFlowPosition, setCenter, getZoom, getInternalNode } = useReactFlow()
   const notesOnScreen = useNotesOnScreen()
@@ -92,6 +95,8 @@ function Canvas() {
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(new Set())
   const [attachTargetId, setAttachTargetId] = useState<string | undefined>(undefined)
   const [flashIds, setFlashIds] = useState<ReadonlySet<string>>(new Set())
+  const [outlineOpen, setOutlineOpen] = useState(() => window.innerWidth >= ROOM_FOR_OUTLINE)
+  const closeOutline = useCallback(() => setOutlineOpen(false), [])
 
   const ui: UiState = useMemo(
     () => ({ sizes, dragPositions, selectedNodes, selectedEdges, attachTargetId, flashIds }),
@@ -299,47 +304,57 @@ function Canvas() {
 
   return (
     <JumpContext.Provider value={jumpTo}>
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onNodeDrag={onNodeDrag}
-        onNodeDragStop={onNodeDragStop}
-        onBeforeDelete={onBeforeDelete}
-        onConnect={onConnect}
-        onDragOver={onDragOver}
-        onDrop={onDrop}
-        onDragLeave={onDragLeave}
-        isValidConnection={isValidConnection}
-        connectionLineComponent={PreviewEdge}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        fitView
-        fitViewOptions={{ maxZoom: 1 }}
-        minZoom={0.1}
-        maxZoom={4}
-        proOptions={{ hideAttribution: true }}
-      >
-        <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#d4d4d4" />
-        <Controls position="bottom-right" showInteractive={false}>
-          <ControlButton onClick={undo} disabled={!canUndo} title="Undo (⌘Z)" aria-label="Undo">
-            <UndoIcon />
-          </ControlButton>
-          <ControlButton onClick={redo} disabled={!canRedo} title="Redo (⇧⌘Z)" aria-label="Redo">
-            <UndoIcon flipped />
-          </ControlButton>
-          <ControlButton
-            onClick={() => dispatch(clearAll)}
-            disabled={empty}
-            title="Clear the canvas (⌘Z brings it back)"
-            aria-label="Clear the canvas"
-          >
-            <ClearIcon />
-          </ControlButton>
-        </Controls>
-        <RippleChips />
-      </ReactFlow>
+      <div ref={canvasRef} className="canvas">
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onNodeDrag={onNodeDrag}
+          onNodeDragStop={onNodeDragStop}
+          onBeforeDelete={onBeforeDelete}
+          onConnect={onConnect}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
+          onDragLeave={onDragLeave}
+          isValidConnection={isValidConnection}
+          connectionLineComponent={PreviewEdge}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          fitView
+          fitViewOptions={{ maxZoom: 1 }}
+          minZoom={0.1}
+          maxZoom={4}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#d4d4d4" />
+          <Controls position="bottom-right" showInteractive={false}>
+            <ControlButton onClick={undo} disabled={!canUndo} title="Undo (⌘Z)" aria-label="Undo">
+              <UndoIcon />
+            </ControlButton>
+            <ControlButton onClick={redo} disabled={!canRedo} title="Redo (⇧⌘Z)" aria-label="Redo">
+              <UndoIcon flipped />
+            </ControlButton>
+            <ControlButton
+              onClick={() => dispatch(clearAll)}
+              disabled={empty}
+              title="Clear the canvas (⌘Z brings it back)"
+              aria-label="Clear the canvas"
+            >
+              <ClearIcon />
+            </ControlButton>
+          </Controls>
+          <RippleChips />
+          {!outlineOpen && (
+            <Panel position="top-right">
+              <button type="button" className="outline-open" onClick={() => setOutlineOpen(true)}>
+                Outline
+              </button>
+            </Panel>
+          )}
+        </ReactFlow>
+      </div>
+      {outlineOpen && <OutlinePanel selected={selectedNodes} onClose={closeOutline} />}
     </JumpContext.Provider>
   )
 }
