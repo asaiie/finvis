@@ -3,8 +3,9 @@
  *
  * The sheet is read as a table: line items down the side, years across the top. Each line item becomes a
  * number node with the first projected year's value, and its Excel formula, when finvis can express it, becomes the
- * node's formula, so the arrows are the model's real structure. Titles, section headings and footnotes
- * become text blocks. Everything is laid out as a tree: results at the top, what drives them below.
+ * node's formula, so the arrows are the model's real structure. Titles and footnotes become
+ * text blocks; section headings only keep their line items together. Everything is laid out as a tree: results
+ * at the top, what drives them below.
  *
  * What can't be carried over is imported as a typed-in value (Excel's own result) and listed in the summary:
  * formulas that use another year, another sheet, or a function finvis doesn't have.
@@ -260,7 +261,8 @@ export function workbookToDocument(workbook: Workbook): Imported {
 
   // ---------- sections ----------
 
-  // Text above the years is the title; text among the line items heads a section, which holds the items below it.
+  // Text above the years is the title; text among the line items heads a section, which holds the items
+  // below it. Headings aren't put on the canvas: they'd be left behind as nodes are moved, added and removed.
   const tableStart = header?.row ?? firstItem
   const lastItem = itemRows[itemRows.length - 1]
   const titleRows = textRows.filter((r) => r < tableStart)
@@ -288,18 +290,13 @@ export function workbookToDocument(workbook: Workbook): Imported {
 
   // ---------- layout ----------
 
-  const { positions: layout, groups } = layOut(doc, itemRows.map((r) => rows.get(r)!.id), sectionOf)
+  const layout = layOut(doc, itemRows.map((r) => rows.get(r)!.id), sectionOf)
   const bounds = boundsOf(layout)
   const texts: Document['texts'] = {}
   const addText = (r: number, position: Position) => {
     texts[`text-row-${r}`] = { id: `text-row-${r}`, text: labelOf(r)!, position }
   }
   titleRows.forEach((r, i) => addText(r, { x: bounds.left, y: bounds.top - 70 - (titleRows.length - 1 - i) * 36 }))
-  let unplaced = 0
-  for (const r of headingRows) {
-    const group = groups.get(r)
-    addText(r, group ? { x: group.x, y: group.y - 44 } : { x: bounds.left - 240, y: bounds.top + unplaced++ * 48 })
-  }
   footRows.forEach((r, i) => addText(r, { x: bounds.left, y: bounds.bottom + 60 + i * 36 }))
 
   doc = { ...doc, layout, texts }

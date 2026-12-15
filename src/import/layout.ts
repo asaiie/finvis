@@ -24,15 +24,8 @@ function widthOf(label: string, shown: string): number {
 /** Part of the tree already arranged: node centres, relative to each other. */
 type Block = { root: string; nodes: { id: string; x: number; depth: number }[] }
 
-/**
- * `ids` are the line items in sheet order, which is also the order of siblings. `groups` gives the top-left
- * corner of each section, for its heading; a section scattered around the tree has none.
- */
-export function layOut(
-  doc: Document,
-  ids: string[],
-  sectionOf: Map<string, number>,
-): { positions: Record<string, Position>; groups: Map<number, Position> } {
+/** Each node's top-left corner. `ids` are the line items in sheet order, which is also the order of siblings. */
+export function layOut(doc: Document, ids: string[], sectionOf: Map<string, number>): Record<string, Position> {
   const computed = computeValues(doc)
   const width = new Map(
     ids.map((id) => {
@@ -85,24 +78,6 @@ export function layOut(
   const positions: Record<string, Position> = {}
   for (const n of tree) positions[n.id] = { x: Math.round(left(n) - start), y: n.depth * ROW }
 
-  // ---------- sections ----------
-
-  // A heading goes over its section where most of it is together: the largest part joined up within the tree.
-  const groups = new Map<number, Position>()
-  const top = new Map<string, string>() // node → the topmost node of its part
-  const parts = new Map<string, string[]>()
-  const collect = (id: string, partTop: string) => {
-    top.set(id, partTop)
-    parts.set(partTop, [...(parts.get(partTop) ?? []), id])
-    for (const c of inOrder(children.get(id)!)) collect(c, sectionOf.get(c) === sectionOf.get(id) ? partTop : c)
-  }
-  for (const root of inOrder(roots)) collect(root, root)
-  for (const section of new Set(sectionOf.values())) {
-    const members = [...top.keys()].filter((id) => sectionOf.get(id) === section)
-    const part = [...parts.values()].find((p) => sectionOf.get(p[0]) === section && p.length * 2 > members.length)
-    if (part) groups.set(section, { x: Math.min(...part.map((id) => positions[id].x)), y: Math.min(...part.map((id) => positions[id].y)) })
-  }
-
   // ---------- line items connected to nothing ----------
 
   // In sheet order, in rows under the tree.
@@ -114,5 +89,5 @@ export function layOut(
       x += width.get(id)! + GAP
     }
   }
-  return { positions, groups }
+  return positions
 }

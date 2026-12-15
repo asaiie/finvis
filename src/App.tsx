@@ -77,9 +77,6 @@ export default function App() {
   )
 }
 
-/** Narrower than this, the outline starts closed to leave room for the canvas. */
-const ROOM_FOR_OUTLINE = 1000
-
 /**
  * The canvas, and the outline beside it (which shares its selection and links). It draws the document (from the store) and turns what the user does into actions.
  * It also keeps what the document doesn't: measured sizes, positions mid-drag, selection, highlights.
@@ -95,7 +92,7 @@ function Canvas({ canvasRef }: { canvasRef: RefObject<HTMLDivElement | null> }) 
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(new Set())
   const [attachTargetId, setAttachTargetId] = useState<string | undefined>(undefined)
   const [flashIds, setFlashIds] = useState<ReadonlySet<string>>(new Set())
-  const [outlineOpen, setOutlineOpen] = useState(() => window.innerWidth >= ROOM_FOR_OUTLINE)
+  const [outlineOpen, setOutlineOpen] = useState(false)
   const closeOutline = useCallback(() => setOutlineOpen(false), [])
 
   const ui: UiState = useMemo(
@@ -348,6 +345,7 @@ function Canvas({ canvasRef }: { canvasRef: RefObject<HTMLDivElement | null> }) 
           {!outlineOpen && (
             <Panel position="top-right">
               <button type="button" className="outline-open" onClick={() => setOutlineOpen(true)}>
+                <OutlineIcon />
                 Outline
               </button>
             </Panel>
@@ -360,6 +358,15 @@ function Canvas({ canvasRef }: { canvasRef: RefObject<HTMLDivElement | null> }) 
 }
 
 /** A curved arrow back (undo), or forward when flipped (redo). */
+/** Lines stepping in, like the outline's nesting. */
+function OutlineIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+      <path d="M2 3.5h9M5 8h9M8 12.5h6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 /** A wastebasket. */
 function ClearIcon() {
   return (

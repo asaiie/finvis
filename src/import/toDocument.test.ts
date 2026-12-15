@@ -57,14 +57,12 @@ describe('importing the Instacart operating model', () => {
     expect(shown('Operating margin %')).toBe('17.44%')
   })
 
-  it('makes the title, subtitle and section headings text blocks', () => {
+  it('makes the title and subtitle text blocks, but not section headings', () => {
     expect(Object.values(doc.texts).map((t) => t.text)).toEqual([
       'Instacart Operating Model',
       '($ in millions, except per-order data)',
-      'Revenue',
-      'Costs',
     ])
-    expect(summary.texts).toBe(4)
+    expect(summary.texts).toBe(2)
   })
 
   it('lays out results above what drives them', () => {
@@ -90,18 +88,15 @@ describe('importing the Instacart operating model', () => {
     expect(Math.abs(growth.x - orders.x)).toBeLessThan(250)
   })
 
-  it('keeps each section together under its heading, with results that combine them outside both', () => {
+  it('keeps each section together, with results that combine them above both', () => {
     const xs = (ids: string[]) => ids.map((id) => doc.layout[id].x)
     const revenue = xs(['orders-millions', 'gross-transaction-value-gtv', 'transaction-revenue', 'total-revenue'])
     const costs = xs(['cost-of-revenue', 'operating-expenses', 'stock-based-compensation', 'total-costs'])
     // Revenue on the left, as in the sheet, and costs wholly to its right.
     expect(Math.max(...revenue)).toBeLessThan(Math.min(...costs))
 
-    const heading = (text: string) => Object.values(doc.texts).find((t) => t.text === text)!.position
-    expect(heading('Revenue').y).toBeLessThan(doc.layout['total-revenue'].y)
-    expect(heading('Costs').y).toBeLessThan(doc.layout['total-costs'].y)
-    // Operating profit combines both sections, so it's above both groups rather than inside Costs.
-    expect(doc.layout['operating-profit-ebit'].y).toBeLessThan(heading('Costs').y)
+    const y = (id: string) => doc.layout[id].y
+    expect(y('operating-profit-ebit')).toBeLessThan(Math.min(y('total-revenue'), y('total-costs')))
   })
 })
 
