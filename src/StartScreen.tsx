@@ -2,20 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useReactFlow } from '@xyflow/react'
 import { emptyDocument, type Document } from './core/document'
 import { instacartDocument } from './core/instacartSample'
-import { isEmpty } from './core/actions'
-import { dispatch, getDocument } from './core/store'
+import { dispatch } from './core/store'
 import { importXlsx, type ImportSummary as Summary } from './import/toDocument'
 import { ImportError } from './import/xlsx'
 
-/** The whole document swapped for another, as one edit (so it can be undone). */
+/** The whole document swapped for another, as one edit: ⌘Z brings back what was there, so it doesn't ask first. */
 const replaceWith = (_doc: Document, next: Document) => next
-
-/** Replaces the canvas, asking first if there's anything on it. Returns whether it did. */
-function replaceCanvas(next: Document): boolean {
-  if (!isEmpty(getDocument()) && !window.confirm('This replaces everything on the canvas. You can undo it with ⌘Z / Ctrl+Z.')) return false
-  dispatch(replaceWith, next)
-  return true
-}
 
 /**
  * How to start: a blank canvas, a model imported from Excel, or the sample.
@@ -39,7 +31,7 @@ export function StartScreen({ closable, onClose }: { closable: boolean; onClose:
   }, [closable, onClose])
 
   const start = (doc: Document) => {
-    if (!replaceCanvas(doc)) return
+    dispatch(replaceWith, doc)
     fitSoon()
     onClose()
   }
@@ -53,7 +45,7 @@ export function StartScreen({ closable, onClose }: { closable: boolean; onClose:
     setBusy(true)
     try {
       const imported = importXlsx(new Uint8Array(await file.arrayBuffer()))
-      if (!replaceCanvas(imported.doc)) return
+      dispatch(replaceWith, imported.doc)
       fitSoon()
       setSummary(imported.summary)
     } catch (e) {
