@@ -117,15 +117,16 @@ function ImportSummary({ summary: s, onClose }: { summary: Summary; onClose: () 
         <h1 id="summary-title" className="start__title">
           Imported “{s.sheet}”
         </h1>
+        <p className="summary__counts">Values are from {s.column}.</p>
         <p className="summary__counts">
-          Values from <strong>{s.column}</strong> · {plural(s.formulas, 'formula')} · {plural(s.inputs, 'input')}
-          {s.empty > 0 && ` (${s.empty} empty)`} · {plural(s.texts, 'text block')}
+          {plural(s.formulas, 'formula')}, {plural(s.inputs, 'input')}
+          {s.empty > 0 && ` (${s.empty} empty)`} and {plural(s.texts, 'text block')}.
         </p>
+        {s.otherSheets.length > 0 && <p className="summary__counts">Sheets not imported: {s.otherSheets.join(', ')}.</p>}
 
         {s.notCarriedOver.length > 0 && (
           <section>
-            <h2>Imported as values</h2>
-            <p className="summary__hint">Their Excel formulas couldn't be carried over, so they show Excel's result and have no arrows in.</p>
+            <h2>Formulas imported as values</h2>
             <ul>
               {s.notCarriedOver.map((x) => (
                 <li key={x.name}>
@@ -139,7 +140,6 @@ function ImportSummary({ summary: s, onClose }: { summary: Summary; onClose: () 
         {s.differs.length > 0 && (
           <section>
             <h2>Different from Excel</h2>
-            <p className="summary__hint">These calculate to something other than what Excel saved. Worth checking their units.</p>
             <ul>
               {s.differs.map((x) => (
                 <li key={x.name}>
@@ -153,21 +153,17 @@ function ImportSummary({ summary: s, onClose }: { summary: Summary; onClose: () 
         {s.renamed.length > 0 && (
           <section>
             <h2>Renamed</h2>
-            <p className="summary__hint">Names must be different, so repeated ones were named after the line above.</p>
             <ul>
               {s.renamed.map((x) => (
                 <li key={x.to}>
-                  {x.from} → <strong>{x.to}</strong>
+                  {x.from} is now <strong>{x.to}</strong>
                 </li>
               ))}
             </ul>
           </section>
         )}
 
-        {s.otherSheets.length > 0 && <p className="summary__hint">Only the first sheet with numbers was imported. Not imported: {s.otherSheets.join(', ')}.</p>}
-
         <div className="summary__actions">
-          <span className="summary__hint">Undo with ⌘Z / Ctrl+Z.</span>
           <button type="button" className="summary__done" onClick={onClose} autoFocus>
             Done
           </button>

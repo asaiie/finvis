@@ -1077,29 +1077,22 @@ textarea.editable-text__input {
 }
 
 .start--summary ul {
-  margin: 8px 0 0;
+  margin: 0;
   padding-left: 18px;
   font-size: 13px;
   line-height: 1.6;
 }
 
 .summary__counts {
-  margin: -8px 0 0;
-  font-size: 14px;
-}
-
-.summary__hint {
   margin: 0;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .summary__actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
   margin-top: 24px;
 }
 
